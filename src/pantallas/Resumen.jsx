@@ -1,16 +1,12 @@
-import { filasItems, totales, saldosMagrausa, porPais, ETAPAS } from '../lib/calculos.js';
+import { filasItems, totales, cuentaMagrausa, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
 
 export default function Resumen({ ctx }) {
   const { datos } = ctx;
   const filas = filasItems(datos);
   const t = totales(filas);
-  const saldos = saldosMagrausa(datos, filas);
-  const saldo = saldos.pagado;
-  const pais = porPais(datos, filas);
-  const giros = datos.movimientos.filter((m) => m.tipo === 'giro');
-  const girado = giros.reduce((s, m) => s + Number(m.monto), 0);
-  const gastosGiro = giros.reduce((s, m) => s + (m.enviado ? Number(m.enviado) - Number(m.monto) : 0), 0);
+  const cuenta = cuentaMagrausa(datos, filas);
+  const saldo = cuenta.saldo;
   const necesidad = Math.max(t.pendiente - saldo, 0);
   const desvios = filas.filter(({ c }) => c.desvio);
   const sinCotizar = filas.filter(({ item, c }) => item.incluir && c.cotizado == null && c.facturado === 0);
@@ -34,27 +30,21 @@ export default function Resumen({ ctx }) {
       </div>
 
       <div className="kpis">
-        <Kpi titulo="Saldo Magrausa (pagado)" valor={saldos.pagado} nota={`Girado ${usd(girado)}${gastosGiro ? ` (+${usd(gastosGiro)} gastos de giro)` : ''} − lo pagado en Uruguay`} fuerte />
-        <Kpi titulo="Saldo Magrausa (facturado)" valor={saldos.facturado} nota="Girado − lo facturado o pagado en Uruguay" alerta={saldos.facturado < 0} />
-        <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Ítems incluidos: lo cotizado o lo facturado, lo que sea mayor" />
-        <Kpi titulo="Falta girar" valor={necesidad} nota="Pendiente − saldo en Magrausa" alerta={necesidad > 0} />
-        <Kpi titulo="Presupuesto incluido" valor={t.incluido} nota={`Opcionales fuera: ${usd(t.cotizadoOpcional)}`} />
+        {['PL', 'BG', ...Object.keys(cuenta.giros).filter((k) => k !== 'PL' && k !== 'BG')].map((k) => {
+          const g = cuenta.giros[k] ?? { recibido: 0, enviado: 0 };
+          return <Kpi key={k} titulo={`Girado ${k}`} valor={g.recibido} nota={g.enviado > g.recibido ? `Enviado ${usd(g.enviado)} (−${usd(g.enviado - g.recibido)} gastos de giro)` : 'Acreditado en Magrausa'} />;
+        })}
+        <Kpi titulo="Pagado" valor={cuenta.pagado} nota="Ítems pagados por Magrausa" />
+        <Kpi titulo="Pagado parcial" valor={cuenta.parcial} nota="Pagos a cuenta de ítems no terminados de pagar" />
+        <Kpi titulo="Saldo Magrausa" valor={cuenta.saldo} nota={`Girado − pagado − pagado parcial${cuenta.ajustes ? ` ${cuenta.ajustes > 0 ? '+' : '−'} ajustes ${usd(Math.abs(cuenta.ajustes))}` : ''}`} fuerte />
       </div>
 
-      <section>
-        <h3>Facturado y pagado por país</h3>
-        <div className="kpis">
-          <Kpi titulo="Facturado Argentina" valor={pais.argentina.facturado} nota="Ítems pagados por TM en Argentina" />
-          <Kpi titulo="Pagado Argentina" valor={pais.argentina.pagado} nota="Pagos directos de TM" />
-          <Kpi titulo="Facturado Uruguay (Magrausa)" valor={pais.uruguay.facturado} nota="Ítems que paga Magrausa" />
-          <Kpi titulo="Pagado Uruguay (Magrausa)" valor={pais.uruguay.pagado} nota="Pagos de Magrausa y marcados pagados" />
-          <div className="kpi fuerte">
-            <div className="etiqueta">Total</div>
-            <div className="kpi-valor mono">USD {usd(pais.total.pagado)}</div>
-            <div className="ayuda">Pagado · facturado USD {usd(pais.total.facturado)}</div>
-          </div>
-        </div>
-      </section>
+      <div className="kpis">
+        <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Ítems incluidos: lo cotizado o lo facturado, lo que sea mayor" />
+        <Kpi titulo="Falta girar" valor={necesidad} nota="Pendiente − saldo Magrausa" alerta={necesidad > 0} />
+        <Kpi titulo="Presupuesto incluido" valor={t.incluido} nota={`Opcionales fuera: ${usd(t.cotizadoOpcional)}`} />
+        <Kpi titulo="Pagado en Argentina" valor={cuenta.argentina} nota="Pagos directos de TM, fuera de Magrausa" />
+      </div>
 
       {(desvios.length > 0 || sinCotizar.length > 0) && (
         <section>
