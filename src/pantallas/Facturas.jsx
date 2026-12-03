@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { usd2, fecha, aNumero, hoy } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo, subirArchivos } from '../componentes/Archivos.jsx';
+import { idsFacturaCompartida } from '../lib/calculos.js';
 
 export const pagadoDeFactura = (datos, id) =>
   datos.movimientos.filter((m) => m.factura_id === id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + Number(m.monto), 0);
@@ -35,8 +36,10 @@ export default function Facturas({ ctx }) {
           <thead><tr><th>Fecha</th><th>Proveedor</th><th>Número</th><th>Concepto</th><th>Ítem del presupuesto</th><th className="num">Total</th><th>Estado</th><th>Archivos</th></tr></thead>
           <tbody>
             {lista.map((f) => {
-              const pagado = pagadoDeFactura(datos, f.id);
-              const docs = datos.documentos.filter((d) => d.factura_id === f.id);
+              const marcada = datos.items.find((i) => i.id === f.item_id)?.estado_pago === 'pagado';
+              const pagado = marcada ? Number(f.total) : pagadoDeFactura(datos, f.id);
+              const idsFac = idsFacturaCompartida(datos.facturas, [f]);
+              const docs = datos.documentos.filter((d) => idsFac.has(d.factura_id));
               return (
                 <tr key={f.id}>
                   <td>{fecha(f.fecha)}</td>

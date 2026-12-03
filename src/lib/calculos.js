@@ -130,3 +130,9 @@ export function cashflow(datos, filasDeItems) {
     return { ...f, giros: r2(f.giros), pagosMagrausa: r2(f.pagosMagrausa), pagosDirectos: r2(f.pagosDirectos), ajustes: r2(f.ajustes), proyectado: r2(f.proyectado), saldo: r2(saldo) };
   });
 }
+
+/** Ids de facturas "hermanas": una misma factura (proveedor + número) repartida en varios ítems comparte el PDF. */
+export function idsFacturaCompartida(facturas, delItem) {
+  const claves = new Set(delItem.map((f) => `${f.proveedor}|${f.numero}`));
+  return new Set(facturas.filter((f) => claves.has(`${f.proveedor}|${f.numero}`)).map((f) => f.id));
+}

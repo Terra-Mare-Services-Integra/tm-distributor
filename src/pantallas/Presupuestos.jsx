@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { filasItems, totales, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
+import { filasItems, totales, idsFacturaCompartida, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, aNumero } from '../lib/formato.js';
 import { SelectorHito, NuevoHito } from '../componentes/Hitos.jsx';
 import { abrirArchivo } from '../componentes/Archivos.jsx';
@@ -111,7 +111,8 @@ function Adjuntos({ ctx, item, c }) {
   const { datos } = ctx;
   const facs = datos.facturas.filter((f) => f.item_id === item.id);
   const pagos = datos.movimientos.filter((m) => m.item_id === item.id);
-  const docs = datos.documentos.filter((d) => d.item_id === item.id || facs.some((f) => f.id === d.factura_id) || pagos.some((p) => p.id === d.movimiento_id));
+  const idsFac = idsFacturaCompartida(datos.facturas, facs);
+  const docs = datos.documentos.filter((d) => d.item_id === item.id || idsFac.has(d.factura_id) || pagos.some((p) => p.id === d.movimiento_id));
   const facturas = docs.filter((d) => d.tipo === 'factura');
   const otros = docs.length - facturas.length;
   const falta = !facturas.length && (pagos.length > 0 || facs.length > 0 || c.estado === 'pagado');

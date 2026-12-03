@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { cifrasItem, totalLineas, ETAPAS, TIPOS_MOV, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
+import { cifrasItem, totalLineas, idsFacturaCompartida, ETAPAS, TIPOS_MOV, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, usd2, fecha, aNumero } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo } from '../componentes/Archivos.jsx';
 import { SelectorHito } from '../componentes/Hitos.jsx';
@@ -14,7 +14,8 @@ export default function Item({ ctx, id }) {
   const sumaLineas = totalLineas(lineas);
   const facturas = datos.facturas.filter((f) => f.item_id === id);
   const pagos = datos.movimientos.filter((m) => m.item_id === id);
-  const docs = datos.documentos.filter((d) => d.item_id === id || facturas.some((f) => f.id === d.factura_id) || pagos.some((p) => p.id === d.movimiento_id));
+  const idsFac = idsFacturaCompartida(datos.facturas, facturas);
+  const docs = datos.documentos.filter((d) => d.item_id === id || idsFac.has(d.factura_id) || pagos.some((p) => p.id === d.movimiento_id));
   const hito = datos.hitos.find((h) => h.n === item.hito);
 
   return (
