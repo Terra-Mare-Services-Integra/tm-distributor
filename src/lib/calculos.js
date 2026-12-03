@@ -136,3 +136,21 @@ export function idsFacturaCompartida(facturas, delItem) {
   const claves = new Set(delItem.map((f) => `${f.proveedor}|${f.numero}`));
   return new Set(facturas.filter((f) => claves.has(`${f.proveedor}|${f.numero}`)).map((f) => f.id));
 }
+
+/**
+ * Dos saldos en Magrausa para el Resumen (la cuenta conciliada sigue usando solo los movimientos reales):
+ *  - pagado: giros + ajustes − pagos de Magrausa − lo marcado "Pagado" a mano en ítems no pagados en Argentina.
+ *  - facturado: además descuenta lo facturado y todavía no pagado (lo que Magrausa va a tener que pagar).
+ */
+export function saldosMagrausa(datos, filas) {
+  const base = datos.movimientos.filter((m) => m.tipo === 'giro' || m.tipo === 'ajuste').reduce((s, m) => s + n(m.monto), 0);
+  const sinItem = datos.movimientos.filter((m) => m.tipo === 'pago' && !m.item_id).reduce((s, m) => s + n(m.monto), 0);
+  let pagado = sinItem, facturado = sinItem;
+  for (const { item, c } of filas) {
+    const reg = datos.movimientos.filter((m) => m.tipo === 'pago' && m.item_id === item.id).reduce((s, m) => s + n(m.monto), 0);
+    const enUy = c.pais === 'argentina' ? reg : reg + c.marcado;
+    pagado += enUy;
+    facturado += c.pais === 'argentina' ? enUy : Math.max(c.facturado, enUy);
+  }
+  return { pagado: r2(base - pagado), facturado: r2(base - facturado) };
+}

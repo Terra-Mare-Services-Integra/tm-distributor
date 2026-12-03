@@ -1,11 +1,12 @@
-import { filasItems, totales, saldoMagrausa, ETAPAS } from '../lib/calculos.js';
+import { filasItems, totales, saldosMagrausa, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
 
 export default function Resumen({ ctx }) {
   const { datos } = ctx;
   const filas = filasItems(datos);
   const t = totales(filas);
-  const saldo = saldoMagrausa(datos.movimientos);
+  const saldos = saldosMagrausa(datos, filas);
+  const saldo = saldos.pagado;
   const giros = datos.movimientos.filter((m) => m.tipo === 'giro');
   const girado = giros.reduce((s, m) => s + Number(m.monto), 0);
   const gastosGiro = giros.reduce((s, m) => s + (m.enviado ? Number(m.enviado) - Number(m.monto) : 0), 0);
@@ -32,7 +33,8 @@ export default function Resumen({ ctx }) {
       </div>
 
       <div className="kpis">
-        <Kpi titulo="Saldo en Magrausa" valor={saldo} nota={`Girado ${usd(girado)}${gastosGiro ? ` (+${usd(gastosGiro)} gastos de giro)` : ''}`} fuerte />
+        <Kpi titulo="Saldo Magrausa (pagado)" valor={saldos.pagado} nota={`Girado ${usd(girado)}${gastosGiro ? ` (+${usd(gastosGiro)} gastos de giro)` : ''} − lo pagado en Uruguay`} fuerte />
+        <Kpi titulo="Saldo Magrausa (facturado)" valor={saldos.facturado} nota="Girado − lo facturado o pagado en Uruguay" alerta={saldos.facturado < 0} />
         <Kpi titulo="Pagado" valor={t.pagado} nota="Vía Magrausa y pagos directos" />
         <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Ítems incluidos: lo cotizado o lo facturado, lo que sea mayor" />
         <Kpi titulo="Falta girar" valor={necesidad} nota="Pendiente − saldo en Magrausa" alerta={necesidad > 0} />
