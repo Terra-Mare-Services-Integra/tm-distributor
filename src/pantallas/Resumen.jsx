@@ -1,13 +1,12 @@
-import { filasItems, totales, cuentaMagrausa, ETAPAS } from '../lib/calculos.js';
+import { filasItems, totales, cuentasPorPais, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
 
 export default function Resumen({ ctx }) {
   const { datos } = ctx;
   const filas = filasItems(datos);
   const t = totales(filas);
-  const cuenta = cuentaMagrausa(datos, filas);
-  const saldo = cuenta.saldo;
-  const necesidad = Math.max(t.pendiente - saldo, 0);
+  const { uy, ar } = cuentasPorPais(datos, filas);
+  const necesidad = Math.max(uy.pendiente - uy.saldo, 0);
   const desvios = filas.filter(({ c }) => c.desvio);
   const sinCotizar = filas.filter(({ item, c }) => item.incluir && c.cotizado == null && c.facturado === 0);
 
@@ -29,22 +28,38 @@ export default function Resumen({ ctx }) {
         </div>
       </div>
 
-      <div className="kpis">
-        {['PL', 'BG', ...Object.keys(cuenta.giros).filter((k) => k !== 'PL' && k !== 'BG')].map((k) => {
-          const g = cuenta.giros[k] ?? { recibido: 0, enviado: 0 };
-          return <Kpi key={k} titulo={`Girado ${k}`} valor={g.recibido} nota={g.enviado > g.recibido ? `Enviado ${usd(g.enviado)} (−${usd(g.enviado - g.recibido)} gastos de giro)` : 'Acreditado en Magrausa'} />;
-        })}
-        <Kpi titulo="Pagado" valor={cuenta.pagado} nota="Ítems pagados por Magrausa" />
-        <Kpi titulo="Pagado parcial" valor={cuenta.parcial} nota="Pagos a cuenta de ítems no terminados de pagar" />
-        <Kpi titulo="Saldo Magrausa" valor={cuenta.saldo} nota={`Girado − pagado − pagado parcial${cuenta.ajustes ? ` ${cuenta.ajustes > 0 ? '+' : '−'} ajustes ${usd(Math.abs(cuenta.ajustes))}` : ''}`} fuerte />
-      </div>
+      <section>
+        <h3>Uruguay · Magrausa</h3>
+        <div className="kpis">
+          <Kpi titulo="Presupuestado Uruguay" valor={uy.presupuestado} nota={`Pendiente ${usd(uy.pendiente)}`} />
+          {['PL', 'BG', ...Object.keys(uy.giros).filter((k) => k !== 'PL' && k !== 'BG')].map((k) => {
+            const g = uy.giros[k] ?? { recibido: 0, enviado: 0 };
+            return <Kpi key={k} titulo={`Girado ${k}`} valor={g.recibido} nota={g.enviado > g.recibido ? `Enviado ${usd(g.enviado)} (−${usd(g.enviado - g.recibido)} gastos de giro)` : 'Acreditado en Magrausa'} />;
+          })}
+          <Kpi titulo="Pagado" valor={uy.pagado} nota="Ítems pagados por Magrausa" />
+          <Kpi titulo="Pagado parcial" valor={uy.parcial} nota="Pagos a cuenta de ítems no terminados" />
+          <Kpi titulo="Saldo Magrausa" valor={uy.saldo} nota={`Girado − pagado − pagado parcial${uy.ajustes ? ` ${uy.ajustes > 0 ? '+' : '−'} ajustes ${usd(Math.abs(uy.ajustes))}` : ''}`} fuerte />
+        </div>
+      </section>
 
-      <div className="kpis">
-        <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Ítems incluidos: lo cotizado o lo facturado, lo que sea mayor" />
-        <Kpi titulo="Falta girar" valor={necesidad} nota="Pendiente − saldo Magrausa" alerta={necesidad > 0} />
-        <Kpi titulo="Presupuesto incluido" valor={t.incluido} nota={`Opcionales fuera: ${usd(t.cotizadoOpcional)}`} />
-        <Kpi titulo="Pagado en Argentina" valor={cuenta.argentina} nota="Pagos directos de TM, fuera de Magrausa" />
-      </div>
+      <section>
+        <h3>Argentina · pagos directos de TM</h3>
+        <div className="kpis">
+          <Kpi titulo="Presupuestado Argentina" valor={ar.presupuestado} nota={`Pendiente ${usd(ar.pendiente)}`} />
+          <Kpi titulo="Pagado" valor={ar.pagado} nota="Ítems pagados por TM" />
+          <Kpi titulo="Pagado parcial" valor={ar.parcial} nota="Pagos a cuenta de ítems no terminados" />
+          <Kpi titulo="Pendiente Argentina" valor={ar.pendiente} nota="Lo cotizado o facturado que falta pagar" />
+        </div>
+      </section>
+
+      <section>
+        <h3>Total</h3>
+        <div className="kpis">
+          <Kpi titulo="Presupuesto incluido" valor={t.incluido} nota={`Opcionales fuera: ${usd(t.cotizadoOpcional)}`} />
+          <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Uruguay + Argentina" />
+          <Kpi titulo="Falta girar a Magrausa" valor={necesidad} nota="Pendiente Uruguay − saldo Magrausa" alerta={necesidad > 0} />
+        </div>
+      </section>
 
       {(desvios.length > 0 || sinCotizar.length > 0) && (
         <section>

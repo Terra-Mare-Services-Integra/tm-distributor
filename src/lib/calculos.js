@@ -138,11 +138,15 @@ export function idsFacturaCompartida(facturas, delItem) {
 }
 
 /**
- * Cuenta simple con Magrausa (solo Uruguay), para el Resumen:
- * giros por ordenante − pagado (ítems pagados) − pagado parcial (ítems con pago parcial) ± ajustes = saldo.
- * Cuenta lo marcado "Pagado" a mano; los pagos directos de TM en Argentina van aparte.
+ * Cuentas por país para el Resumen, sin mezclar:
+ *  - uruguay (Magrausa): giros por ordenante − pagado − pagado parcial ± ajustes = saldo.
+ *  - argentina: pagos directos de TM.
+ * País del ítem = "Pagado en" (sin país = Uruguay). Pagado = ítems en estado "pagado" (incluye lo marcado a mano);
+ * pagado parcial = pagos a ítems que no están terminados de pagar.
  */
-export function cuentaMagrausa(datos, filas) {
+export function cuentasPorPais(datos, filas) {
+  const vacia = () => ({ presupuestado: 0, pagado: 0, parcial: 0, pendiente: 0 });
+  const uy = vacia(), ar = vacia();
   const giros = {};
   for (const m of datos.movimientos.filter((x) => x.tipo === 'giro')) {
     const k = (m.ordenante || 'Sin ordenante').trim();
@@ -150,15 +154,20 @@ export function cuentaMagrausa(datos, filas) {
     giros[k].recibido += n(m.monto); giros[k].enviado += n(m.enviado ?? m.monto);
   }
   const ajustes = datos.movimientos.filter((m) => m.tipo === 'ajuste').reduce((s, m) => s + n(m.monto), 0);
-  let pagado = datos.movimientos.filter((m) => m.tipo === 'pago' && !m.item_id).reduce((s, m) => s + n(m.monto), 0);
-  let parcial = 0, argentina = 0;
+  uy.pagado += datos.movimientos.filter((m) => m.tipo === 'pago' && !m.item_id).reduce((s, m) => s + n(m.monto), 0);
+  ar.pagado += datos.movimientos.filter((m) => m.tipo === 'pago_directo' && !m.item_id).reduce((s, m) => s + n(m.monto), 0);
   for (const { item, c } of filas) {
     const movs = datos.movimientos.filter((m) => m.item_id === item.id);
-    const uy = movs.filter((m) => m.tipo === 'pago').reduce((s, m) => s + n(m.monto), 0) + (c.pais === 'argentina' ? 0 : c.marcado);
-    argentina += movs.filter((m) => m.tipo === 'pago_directo').reduce((s, m) => s + n(m.monto), 0) + (c.pais === 'argentina' ? c.marcado : 0);
-    if (c.estado === 'pagado') pagado += uy; else parcial += uy;
+    const lado = c.pais === 'argentina' ? ar : uy;
+    const enUy = movs.filter((m) => m.tipo === 'pago').reduce((s, m) => s + n(m.monto), 0) + (lado === uy ? c.marcado : 0);
+    const enAr = movs.filter((m) => m.tipo === 'pago_directo').reduce((s, m) => s + n(m.monto), 0) + (lado === ar ? c.marcado : 0);
+    const clave = c.estado === 'pagado' ? 'pagado' : 'parcial';
+    uy[clave] += enUy; ar[clave] += enAr;
+    lado.presupuestado += c.incluido; lado.pendiente += c.pendiente;
   }
   const girado = Object.values(giros).reduce((s, g) => s + g.recibido, 0);
   for (const g of Object.values(giros)) { g.recibido = r2(g.recibido); g.enviado = r2(g.enviado); }
-  return { giros, ajustes: r2(ajustes), pagado: r2(pagado), parcial: r2(parcial), argentina: r2(argentina), saldo: r2(girado + ajustes - pagado - parcial) };
+  for (const x of [uy, ar]) for (const k of Object.keys(x)) x[k] = r2(x[k]);
+  uy.giros = giros; uy.ajustes = r2(ajustes); uy.saldo = r2(girado + ajustes - uy.pagado - uy.parcial);
+  return { uy, ar };
 }
