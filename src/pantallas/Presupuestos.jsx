@@ -52,7 +52,7 @@ export default function Presupuestos({ ctx }) {
                 </tr></thead>
                 <tbody>
                   {f.map(({ item, c }) => (
-                    <tr key={item.id} className={`fila-link${item.incluir ? '' : ' apagada'}`} onClick={(e) => { if (!e.target.closest('button, a')) window.location.hash = `#/item/${item.id}`; }}>
+                    <tr key={item.id} className={`fila-link${item.incluir ? '' : ' apagada'}`} onClick={(e) => { if (!e.target.closest('button, a, select')) window.location.hash = `#/item/${item.id}`; }}>
                       <td className="num">{item.n ?? ''}</td>
                       <td>
                         <a href={`#/item/${item.id}`}>{item.rubro}</a>
@@ -62,10 +62,10 @@ export default function Presupuestos({ ctx }) {
                       </td>
                       <td className="num">{usd(c.cotizado)}</td>
                       <td className={`num${c.desvio > 0 ? ' rojo' : ''}`} title={c.desvio ? `Desvío ${usd(c.desvio)}` : ''}>{c.facturado ? usd(c.facturado) : '—'}</td>
-                      <td className="num">{c.pagado ? usd(c.pagado) : '—'}</td>
+                      <td className={`num${c.marcado ? ' marcado' : ''}`} title={c.marcado ? `Marcado pagado a mano: ${usd(c.marcado)} sin pago cargado en la cuenta` : ''}>{c.pagado ? usd(c.pagado) : '—'}</td>
                       <td className="num fuerte">{c.pendiente ? usd(c.pendiente) : '—'}</td>
-                      <td>{c.estado ? <span className={`chip ${ESTADOS_PAGO[c.estado]?.[1] ?? ''}`}>{ESTADOS_PAGO[c.estado]?.[0]}</span> : ''}</td>
-                      <td>{c.pais ? PAISES_PAGO[c.pais] : ''}</td>
+                      <td><CambioRapido ctx={ctx} item={item} campo="estado_pago" valor={c.estado} auto={c.automatico} opciones={ESTADOS_PAGO} chip /></td>
+                      <td><CambioRapido ctx={ctx} item={item} campo="pagado_en" valor={c.pais} auto={c.paisAuto} opciones={Object.fromEntries(Object.entries(PAISES_PAGO).map(([k, v]) => [k, [v]]))} /></td>
                       <td><Adjuntos ctx={ctx} item={item} c={c} /></td>
                     </tr>
                   ))}
@@ -83,6 +83,26 @@ export default function Presupuestos({ ctx }) {
       {editor && <NuevoItem ctx={ctx} etapa={etapa} />}
       {editor && etapa === 'acondicionamiento' && <div className="fila-botones"><NuevoHito ctx={ctx} /></div>}
     </>
+  );
+}
+
+/** Estado o país de pago editable desde la fila: se guarda al elegir. "Auto" vuelve a lo que dicen los pagos cargados. */
+function CambioRapido({ ctx, item, campo, valor, auto, opciones, chip }) {
+  const [guardando, setGuardando] = useState(false);
+  const texto = valor ? opciones[valor]?.[0] : '';
+  if (!ctx.editor) return chip && valor ? <span className={`chip ${opciones[valor]?.[1] ?? ''}`}>{texto}</span> : texto;
+  async function cambiar(e) {
+    const v = e.target.value === '' ? null : e.target.value;
+    setGuardando(true);
+    const { error } = await supabase.from('dist_items').update({ [campo]: v }).eq('id', item.id);
+    if (error) alert(error.message); else await ctx.recargar('items');
+    setGuardando(false);
+  }
+  return (
+    <select className={`rapido${chip && valor ? ` chip ${opciones[valor]?.[1] ?? ''}` : ''}`} value={item[campo] ?? ''} onChange={cambiar} disabled={guardando}>
+      <option value="">{auto ? `${opciones[auto]?.[0]} (auto)` : '—'}</option>
+      {Object.entries(opciones).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}
+    </select>
   );
 }
 

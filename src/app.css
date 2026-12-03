@@ -204,3 +204,9 @@ td.acciones a.boton-chico{ text-decoration:none; margin-right:4px; }
 .informe{ border:1px solid var(--tm-blue-light); padding:12px 16px; }
 .informe-cabeza{ display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
 .informe p{ margin:8px 0 0; font-size:14px; }
+
+/* Cambio rápido de estado / país desde la tabla de Presupuestos */
+select.rapido{ font:inherit; font-size:13px; padding:1px 4px; border:1px solid transparent; background:transparent; color:inherit; cursor:pointer; max-width:100%; }
+select.rapido:hover, select.rapido:focus{ border-color:var(--tm-blue-light); }
+select.rapido.chip{ font-size:12px; padding:1px 6px; }
+.tabla td.marcado{ font-style:italic; }

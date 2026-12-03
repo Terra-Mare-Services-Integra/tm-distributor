@@ -66,17 +66,21 @@ export function cifrasItem(item, facturas, movimientos) {
   const cotizado = item.monto_cotizado == null ? null : n(item.monto_cotizado);
   const incluido = item.incluir ? n(cotizado) : 0;
   const facturado = r2(facturas.filter((f) => f.item_id === item.id && f.moneda === 'USD').reduce((s, f) => s + n(f.total), 0));
-  const pagado = r2(movimientos.filter((m) => m.item_id === item.id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + n(m.monto), 0));
+  const registrado = r2(movimientos.filter((m) => m.item_id === item.id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + n(m.monto), 0));
   const esperado = item.incluir ? Math.max(incluido, facturado) : facturado;
+  // Marcado "Pagado" a mano: se da por pagado lo facturado o, si no hay factura, lo cotizado,
+  // aunque el pago todavía no esté cargado en la cuenta con Magrausa.
+  const marcado = item.estado_pago === 'pagado' ? r2(Math.max((esperado || n(cotizado)) - registrado, 0)) : 0;
+  const pagado = r2(registrado + marcado);
   const pendiente = item.estado_pago === 'pagado' ? 0 : r2(Math.max(esperado - pagado, 0));
   const desvio = cotizado != null && facturado > 0 ? r2(facturado - cotizado) : null;
-  const automatico = pendiente > 0 ? (pagado > 0 ? 'parcial' : 'pendiente') : pagado > 0 ? 'pagado' : null;
+  const automatico = pendiente > 0 ? (registrado > 0 ? 'parcial' : 'pendiente') : registrado > 0 ? 'pagado' : null;
   const estado = item.estado_pago ?? automatico;
   const pagos = movimientos.filter((m) => m.item_id === item.id && n(m.monto) > 0);
   const enUy = pagos.some((m) => m.tipo === 'pago'), enAr = pagos.some((m) => m.tipo === 'pago_directo');
   const paisAuto = enUy && enAr ? 'ambos' : enUy ? 'uruguay' : enAr ? 'argentina' : null;
   const pais = item.pagado_en ?? paisAuto;
-  return { cotizado, incluido, facturado, pagado, pendiente, desvio, esperado: r2(esperado), estado, automatico, pais, paisAuto };
+  return { cotizado, incluido, facturado, pagado, registrado, marcado, pendiente, desvio, esperado: r2(esperado), estado, automatico, pais, paisAuto };
 }
 
 export function totales(filas) {
