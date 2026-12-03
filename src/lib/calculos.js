@@ -154,3 +154,25 @@ export function saldosMagrausa(datos, filas) {
   }
   return { pagado: r2(base - pagado), facturado: r2(base - facturado) };
 }
+
+/**
+ * Facturado y pagado separados por país, sin mezclar:
+ *  - Argentina: pagos directos de TM y lo facturado/marcado en ítems pagados en Argentina.
+ *  - Uruguay (= Magrausa): pagos de Magrausa y el resto (sin país se asume Uruguay).
+ */
+export function porPais(datos, filas) {
+  const r = { argentina: { facturado: 0, pagado: 0 }, uruguay: { facturado: 0, pagado: 0 } };
+  for (const { item, c } of filas) {
+    const movs = datos.movimientos.filter((m) => m.item_id === item.id);
+    const lado = c.pais === 'argentina' ? 'argentina' : 'uruguay';
+    r.argentina.pagado += movs.filter((m) => m.tipo === 'pago_directo').reduce((s, m) => s + n(m.monto), 0);
+    r.uruguay.pagado += movs.filter((m) => m.tipo === 'pago').reduce((s, m) => s + n(m.monto), 0);
+    r[lado].pagado += c.marcado;
+    r[lado].facturado += c.facturado;
+  }
+  const sinItem = (t) => datos.movimientos.filter((m) => m.tipo === t && !m.item_id).reduce((s, m) => s + n(m.monto), 0);
+  r.argentina.pagado += sinItem('pago_directo'); r.uruguay.pagado += sinItem('pago');
+  for (const k of ['argentina', 'uruguay']) for (const x of ['facturado', 'pagado']) r[k][x] = r2(r[k][x]);
+  r.total = { facturado: r2(r.argentina.facturado + r.uruguay.facturado), pagado: r2(r.argentina.pagado + r.uruguay.pagado) };
+  return r;
+}

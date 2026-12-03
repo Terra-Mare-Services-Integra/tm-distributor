@@ -1,4 +1,4 @@
-import { filasItems, totales, saldosMagrausa, ETAPAS } from '../lib/calculos.js';
+import { filasItems, totales, saldosMagrausa, porPais, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
 
 export default function Resumen({ ctx }) {
@@ -7,6 +7,7 @@ export default function Resumen({ ctx }) {
   const t = totales(filas);
   const saldos = saldosMagrausa(datos, filas);
   const saldo = saldos.pagado;
+  const pais = porPais(datos, filas);
   const giros = datos.movimientos.filter((m) => m.tipo === 'giro');
   const girado = giros.reduce((s, m) => s + Number(m.monto), 0);
   const gastosGiro = giros.reduce((s, m) => s + (m.enviado ? Number(m.enviado) - Number(m.monto) : 0), 0);
@@ -35,12 +36,25 @@ export default function Resumen({ ctx }) {
       <div className="kpis">
         <Kpi titulo="Saldo Magrausa (pagado)" valor={saldos.pagado} nota={`Girado ${usd(girado)}${gastosGiro ? ` (+${usd(gastosGiro)} gastos de giro)` : ''} − lo pagado en Uruguay`} fuerte />
         <Kpi titulo="Saldo Magrausa (facturado)" valor={saldos.facturado} nota="Girado − lo facturado o pagado en Uruguay" alerta={saldos.facturado < 0} />
-        <Kpi titulo="Pagado" valor={t.pagado} nota="Vía Magrausa y pagos directos" />
         <Kpi titulo="Pendiente de pago" valor={t.pendiente} nota="Ítems incluidos: lo cotizado o lo facturado, lo que sea mayor" />
         <Kpi titulo="Falta girar" valor={necesidad} nota="Pendiente − saldo en Magrausa" alerta={necesidad > 0} />
         <Kpi titulo="Presupuesto incluido" valor={t.incluido} nota={`Opcionales fuera: ${usd(t.cotizadoOpcional)}`} />
-        <Kpi titulo="Facturado" valor={t.facturado} nota={`${datos.facturas.length} facturas`} />
       </div>
+
+      <section>
+        <h3>Facturado y pagado por país</h3>
+        <div className="kpis">
+          <Kpi titulo="Facturado Argentina" valor={pais.argentina.facturado} nota="Ítems pagados por TM en Argentina" />
+          <Kpi titulo="Pagado Argentina" valor={pais.argentina.pagado} nota="Pagos directos de TM" />
+          <Kpi titulo="Facturado Uruguay (Magrausa)" valor={pais.uruguay.facturado} nota="Ítems que paga Magrausa" />
+          <Kpi titulo="Pagado Uruguay (Magrausa)" valor={pais.uruguay.pagado} nota="Pagos de Magrausa y marcados pagados" />
+          <div className="kpi fuerte">
+            <div className="etiqueta">Total</div>
+            <div className="kpi-valor mono">USD {usd(pais.total.pagado)}</div>
+            <div className="ayuda">Pagado · facturado USD {usd(pais.total.facturado)}</div>
+          </div>
+        </div>
+      </section>
 
       {(desvios.length > 0 || sinCotizar.length > 0) && (
         <section>
