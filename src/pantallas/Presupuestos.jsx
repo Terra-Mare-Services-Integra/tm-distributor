@@ -1,21 +1,17 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { filasItems, totales, idsFacturaCompartida, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
+import { filasItems, totales, idsFacturaCompartida, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, aNumero } from '../lib/formato.js';
 import { SelectorHito, NuevoHito } from '../componentes/Hitos.jsx';
 import { abrirArchivo } from '../componentes/Archivos.jsx';
 
 export default function Presupuestos({ ctx }) {
   const { datos, editor } = ctx;
-  const [etapa, setEtapa] = useState(() => sessionStorage.getItem('dist-etapa') ?? 'acondicionamiento');
   const [verOpcionales, setVerOpcionales] = useState(true);
-  const elegir = (e) => { setEtapa(e); try { sessionStorage.setItem('dist-etapa', e); } catch { /* sin storage */ } };
 
-  const filas = filasItems(datos, (i) => i.etapa === etapa && (verOpcionales || i.tipo === 'base'));
-  const grupos = etapa === 'acondicionamiento'
-    ? [...datos.hitos.map((h) => ({ clave: h.n, titulo: `Hito ${h.n} · ${h.nombre}`, sub: h.tareas ? `Tareas ${h.tareas} del Anexo I` : null })), { clave: null, titulo: 'Sin hito' }]
-    : [{ clave: 'todos', titulo: null }];
-  const del = (g) => filas.filter(({ item }) => g.clave === 'todos' || (item.hito ?? null) === g.clave);
+  const filas = filasItems(datos, (i) => verOpcionales || i.tipo === 'base');
+  const grupos = [...datos.hitos.map((h) => ({ clave: h.n, titulo: `Hito ${h.n} · ${h.nombre}`, sub: h.tareas ? `Tareas ${h.tareas} del Anexo I` : null })), { clave: null, titulo: 'Sin hito' }];
+  const del = (g) => filas.filter(({ item }) => (item.hito ?? null) === g.clave);
 
   return (
     <>
@@ -23,14 +19,7 @@ export default function Presupuestos({ ctx }) {
         <div><h1>Presupuestos.</h1><div className="filete" /></div>
         <label className="casilla"><input type="checkbox" checked={verOpcionales} onChange={(e) => setVerOpcionales(e.target.checked)} /> Mostrar opcionales</label>
       </div>
-      <div className="pestanas">
-        {ETAPAS.map(([k, n]) => {
-          const cant = datos.items.filter((i) => i.etapa === k).length;
-          return <button key={k} className={etapa === k ? 'activa' : ''} onClick={() => elegir(k)}>{n}{cant ? ` (${cant})` : ''}</button>;
-        })}
-      </div>
-
-      {!filas.length && <div className="vacio">Todavía no hay ítems en esta etapa.</div>}
+      {!filas.length && <div className="vacio">Todavía no hay ítems.</div>}
 
       {grupos.map((g) => {
         const f = del(g);
@@ -80,8 +69,8 @@ export default function Presupuestos({ ctx }) {
         );
       })}
 
-      {editor && <NuevoItem ctx={ctx} etapa={etapa} />}
-      {editor && etapa === 'acondicionamiento' && <div className="fila-botones"><NuevoHito ctx={ctx} /></div>}
+      {editor && <NuevoItem ctx={ctx} etapa="acondicionamiento" />}
+      {editor && <div className="fila-botones"><NuevoHito ctx={ctx} /></div>}
     </>
   );
 }
@@ -149,7 +138,7 @@ function NuevoItem({ ctx, etapa }) {
       <div className="rejilla">
         <label>Rubro<input required value={f.rubro} onChange={set('rubro')} /></label>
         <label>Proveedor<input value={f.proveedor} onChange={set('proveedor')} /></label>
-        {etapa === 'acondicionamiento' && <label>Hito<SelectorHito ctx={ctx} value={f.hito} onChange={(v) => setF((x) => ({ ...x, hito: v }))} /></label>}
+        <label>Hito<SelectorHito ctx={ctx} value={f.hito} onChange={(v) => setF((x) => ({ ...x, hito: v }))} /></label>
         <label>Tipo<select value={f.tipo} onChange={set('tipo')}><option value="base">Base</option><option value="opcional">Opcional</option></select></label>
         <label>Monto cotizado (USD)<input inputMode="decimal" value={f.monto} onChange={set('monto')} /></label>
         <label>Fecha de cotización<input type="date" value={f.cotizado_el} onChange={set('cotizado_el')} /></label>
