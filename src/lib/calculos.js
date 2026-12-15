@@ -88,6 +88,24 @@ export function filasItems(datos, filtro = () => true) {
     .map((item) => ({ item, c: cifrasItem(item, datos.facturas, datos.movimientos) }));
 }
 
+/** Factura que Magrausa emite a Terra Mare (refactura de lo que pagó por cuenta de TM). */
+export const esDeMagrausa = (f) => /magrausa/i.test(f.proveedor ?? '') && aTerraMare(f);
+
+/**
+ * Próxima factura de Magrausa: por ítem, lo que Magrausa pagó por cuenta de TM (pagos cargados + lo marcado
+ * "Pagado" a mano si no es de Argentina) menos lo que ya facturó. Solo ítems con algo por facturar.
+ */
+export function porFacturarMagrausa(datos) {
+  return filasItems(datos).map(({ item, c }) => {
+    const pagos = datos.movimientos.filter((m) => m.item_id === item.id && m.tipo === 'pago');
+    const gastado = r2(pagos.reduce((s, m) => s + n(m.monto), 0) + (c.pais === 'argentina' ? 0 : c.marcado));
+    const facturado = r2(datos.facturas.filter((f) => f.item_id === item.id && f.moneda === 'USD' && esDeMagrausa(f)).reduce((s, f) => s + n(f.total), 0));
+    const delTaller = datos.facturas.filter((f) => f.item_id === item.id && !aTerraMare(f) && f.numero).map((f) => f.numero);
+    const concepto = [item.rubro, item.proveedor].filter(Boolean).join(' – ') + (delTaller.length ? ` (fact. ${delTaller.join(', ')})` : '');
+    return { item, pagos, gastado, facturado, resto: r2(gastado - facturado), concepto };
+  });
+}
+
 /** Ids de facturas "hermanas": una misma factura (proveedor + número) repartida en varios ítems comparte el PDF. */
 export function idsFacturaCompartida(facturas, delItem) {
   const claves = new Set(delItem.map((f) => `${f.proveedor}|${f.numero}`));

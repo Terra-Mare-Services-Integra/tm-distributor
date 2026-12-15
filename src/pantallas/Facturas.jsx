@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { usd2, fecha, aNumero, hoy } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo, subirArchivos } from '../componentes/Archivos.jsx';
-import { idsFacturaCompartida, aTerraMare, cifrasItem } from '../lib/calculos.js';
+import { idsFacturaCompartida, aTerraMare, esDeMagrausa, cifrasItem } from '../lib/calculos.js';
 
 export const pagadoDeFactura = (datos, id) =>
   datos.movimientos.filter((m) => m.factura_id === id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + Number(m.monto), 0);
@@ -15,9 +15,9 @@ export function OpcionesItems({ datos }) {
 export default function Facturas({ ctx }) {
   const { datos, editor, recargar } = ctx;
   const [filtro, setFiltro] = useState('');
-  const lista = datos.facturas.filter((f) => !filtro || `${f.proveedor} ${f.numero} ${f.concepto}`.toLowerCase().includes(filtro.toLowerCase()));
+  const lista = datos.facturas.filter((f) => !esDeMagrausa(f)).filter((f) => !filtro || `${f.proveedor} ${f.numero} ${f.concepto}`.toLowerCase().includes(filtro.toLowerCase()));
   const sumaUsd = (fs) => fs.filter((f) => f.moneda === 'USD').reduce((s, f) => s + Number(f.total), 0);
-  const totalTM = sumaUsd(lista.filter(aTerraMare)), totalTalleres = sumaUsd(lista.filter((f) => !aTerraMare(f)));
+  const totalUsd = sumaUsd(lista);
   // Factura de Magrausa a TM: se da por pagada con lo pagado al ítem (sale de los giros).
   const pagadoLinea = (f) => {
     const item = datos.items.find((i) => i.id === f.item_id);
@@ -37,10 +37,10 @@ export default function Facturas({ ctx }) {
   return (
     <>
       <div className="encabezado">
-        <div><h1>Facturas.</h1><div className="filete" /></div>
+        <div><h1>Facturas de proveedores.</h1><div className="filete" /></div>
         <label>Buscar<input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Proveedor, número, concepto" /></label>
       </div>
-      <p className="aviso">Facturas de talleres y proveedores. Las de Uruguay salen a nombre de Magrausa, que las paga con el saldo que gira Terra Mare. En Presupuestos, “Facturado” cuenta solo las facturas a nombre de Terra Mare.</p>
+      <p className="aviso">Facturas de talleres y proveedores. Las de Uruguay salen a nombre de Magrausa, que las paga con el saldo que gira Terra Mare y después las refactura a Terra Mare (ver Facturas Magrausa).</p>
 
       <div className="tabla-scroll">
         <table className="tabla">
@@ -66,10 +66,7 @@ export default function Facturas({ ctx }) {
                 </tr>
               );
             })}
-            {lista.length > 0 && <>
-              <tr className="total"><td colSpan={5}>Total USD facturado a Terra Mare</td><td className="num">{usd2(totalTM)}</td><td colSpan={2}></td></tr>
-              <tr className="total"><td colSpan={5}>Total USD de talleres a nombre de Magrausa</td><td className="num">{usd2(totalTalleres)}</td><td colSpan={2}></td></tr>
-            </>}
+            {lista.length > 0 && <tr className="total"><td colSpan={5}>Total USD</td><td className="num">{usd2(totalUsd)}</td><td colSpan={2}></td></tr>}
           </tbody>
         </table>
       </div>

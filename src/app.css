@@ -206,3 +206,19 @@ select.rapido{ font:inherit; font-size:13px; padding:1px 4px; border:1px solid t
 select.rapido:hover, select.rapido:focus{ border-color:var(--tm-blue-light); }
 select.rapido.chip{ font-size:12px; padding:1px 6px; }
 .tabla td.marcado{ font-style:italic; }
+
+/* Facturas Magrausa */
+.facturas-magrausa{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap:16px; }
+.factura-magrausa{ min-width:0; border:1px solid var(--border-subtle); border-top:4px solid var(--tm-blue); display:flex; flex-direction:column; }
+.factura-magrausa header{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px 14px 8px; }
+.factura-magrausa .tabla td{ border-bottom-color:var(--tm-surface); }
+.factura-magrausa .tabla{ table-layout:fixed; }
+.factura-magrausa .tabla td.num:first-child{ width:36px; color:var(--text-muted); }
+.factura-magrausa .tabla td.num:last-child{ width:96px; }
+.factura-magrausa .una-linea{ max-width:100%; }
+.factura-magrausa .ver-mas{ padding:6px 14px; }
+.factura-magrausa footer{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 14px 12px; margin-top:auto; border-top:1px solid var(--border-subtle); }
+.factura-magrausa footer .archivos, .factura-magrausa footer .aviso{ margin:0; }
+.tabla.borrador td{ vertical-align:top; }
+.tabla.borrador input.celda{ min-width:320px; }
+.corto-monto{ width:120px; }

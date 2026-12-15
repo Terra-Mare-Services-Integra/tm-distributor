@@ -4,12 +4,14 @@ import Resumen from './pantallas/Resumen.jsx';
 import Presupuestos from './pantallas/Presupuestos.jsx';
 import Item from './pantallas/Item.jsx';
 import Facturas from './pantallas/Facturas.jsx';
+import FacturasMagrausa from './pantallas/FacturasMagrausa.jsx';
 import Documentos from './pantallas/Documentos.jsx';
 
 const MENU = [
   ['#/', 'Resumen'],
   ['#/presupuestos', 'Presupuestos'],
-  ['#/facturas', 'Facturas'],
+  ['#/facturas-magrausa', 'Facturas Magrausa'],
+  ['#/facturas', 'Facturas proveedores'],
   ['#/documentos', 'Documentos'],
 ];
 
@@ -43,7 +45,7 @@ export default function App() {
         {sesion && (
           <nav className="menu">
             {MENU.map(([h, n]) => {
-              const activo = h === '#/' ? ruta === '#/' || ruta === '' || ruta === '#' : ruta.startsWith(h) || (h === '#/presupuestos' && ruta.startsWith('#/item/'));
+              const activo = h === '#/' ? ruta === '#/' || ruta === '' || ruta === '#' : ruta === h || ruta.startsWith(`${h}/`) || (h === '#/presupuestos' && ruta.startsWith('#/item/'));
               return <a key={h} href={h} className={activo ? 'activo' : ''}>{n}</a>;
             })}
           </nav>
@@ -131,7 +133,8 @@ function Distributor({ ruta }) {
     <main>
       {item && <Item key={item[1]} ctx={ctx} id={item[1]} />}
       {!item && ruta.startsWith('#/presupuestos') && <Presupuestos ctx={ctx} />}
-      {ruta.startsWith('#/facturas') && <Facturas ctx={ctx} />}
+      {ruta === '#/facturas-magrausa' && <FacturasMagrausa ctx={ctx} />}
+      {ruta === '#/facturas' && <Facturas ctx={ctx} />}
       {ruta.startsWith('#/documentos') && <Documentos ctx={ctx} />}
       {(ruta === '#/' || ruta === '#' || ruta === '') && <Resumen ctx={ctx} />}
     </main>

@@ -1,7 +1,7 @@
 // Números inventados: no coinciden con valores reales del proyecto.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cifrasItem, totalLineas, filasItems, cuentasPorPais } from '../src/lib/calculos.js';
+import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa } from '../src/lib/calculos.js';
 import { aNumero } from '../src/lib/formato.js';
 
 const movs = [
@@ -27,6 +27,26 @@ test('refactura de Magrausa: la factura del taller y la de Magrausa a TM no se s
   const item = { id: 'a', incluir: true, monto_cotizado: 250 };
   const c = cifrasItem(item, [{ item_id: 'a', moneda: 'USD', total: 300, emitida_a: 'MAGRAUSA' }, { item_id: 'a', moneda: 'USD', total: 300, emitida_a: 'TERRA MARE SERVICE S.A' }], movs);
   assert.deepEqual([c.facturado, c.costo, c.pendiente], [300, 300, 0]);
+});
+
+test('próxima factura de Magrausa: lo pagado por Magrausa menos lo ya facturado; marcado a mano cuenta salvo Argentina', () => {
+  const datos = {
+    items: [
+      { id: 'a', n: 1, rubro: 'pintura', proveedor: 'CRC', incluir: true, monto_cotizado: 1000 },
+      { id: 'b', n: 2, rubro: 'radio', proveedor: 'EM', incluir: true, monto_cotizado: 260, estado_pago: 'pagado' },
+      { id: 'c', n: 3, rubro: 'grúa', incluir: true, monto_cotizado: 500, estado_pago: 'pagado', pagado_en: 'argentina' },
+    ],
+    facturas: [
+      { item_id: 'a', moneda: 'USD', total: 300, proveedor: 'Magrausa', emitida_a: 'TERRA MARE SERVICE S.A', numero: 'A 1' },
+      { item_id: 'b', moneda: 'USD', total: 260, proveedor: 'EM', emitida_a: 'MAGRAUSA', numero: '37506' },
+    ],
+    movimientos: [{ id: 'p', fecha: '2030-01-01', tipo: 'pago', monto: 700, item_id: 'a' }],
+  };
+  const r = Object.fromEntries(porFacturarMagrausa(datos).map((x) => [x.item.id, x]));
+  assert.deepEqual([r.a.gastado, r.a.facturado, r.a.resto], [700, 300, 400]);
+  assert.equal(r.b.resto, 260);
+  assert.equal(r.b.concepto, 'radio – EM (fact. 37506)');
+  assert.equal(r.c.resto, 0);
 });
 
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {
