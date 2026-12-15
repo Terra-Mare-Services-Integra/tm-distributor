@@ -48,7 +48,7 @@ export function totalLineas(lineas) {
  * Costo = lo facturado al ítem: el mayor entre las facturas a TM y las de los talleres a Magrausa (no se suman).
  * Pendiente = lo que falta pagar del mayor entre lo cotizado-incluido y el costo facturado.
  */
-export function cifrasItem(item, facturas, movimientos) {
+export function cifrasItem(item, facturas, movimientos, asignaciones = []) {
   const cotizado = item.monto_cotizado == null ? null : n(item.monto_cotizado);
   const incluido = item.incluir ? n(cotizado) : 0;
   const usdDelItem = facturas.filter((f) => f.item_id === item.id && f.moneda === 'USD');
@@ -70,7 +70,12 @@ export function cifrasItem(item, facturas, movimientos) {
   const enUy = pagos.some((m) => m.tipo === 'pago'), enAr = pagos.some((m) => m.tipo === 'pago_directo');
   const paisAuto = enUy && enAr ? 'ambos' : enUy ? 'uruguay' : enAr ? 'argentina' : null;
   const pais = item.pagado_en ?? paisAuto;
-  return { cotizado, incluido, facturado, costo, pagado, registrado, marcado, pendiente, desvio, esperado: r2(esperado), estado, automatico, pais, paisAuto };
+  // Cuánto del gasto ya está en una factura de Magrausa (emitida o en armado), en USD y en % del gasto.
+  const asignado = r2(asignaciones.filter((x) => x.item_id === item.id).reduce((s, x) => s + n(x.monto), 0));
+  const enFactura = r2(facturado + asignado);
+  const gasto = r2(Math.max(esperado, pagado, n(cotizado)));
+  const pctFactura = gasto > 0 ? enFactura / gasto : null;
+  return { cotizado, incluido, facturado, costo, pagado, registrado, marcado, pendiente, desvio, esperado: r2(esperado), estado, automatico, pais, paisAuto, asignado, enFactura, gasto, pctFactura };
 }
 
 export function totales(filas) {
@@ -86,7 +91,7 @@ export function totales(filas) {
 export function filasItems(datos, filtro = () => true) {
   return datos.items.filter(filtro)
     .sort((a, b) => (a.hito ?? 99) - (b.hito ?? 99) || (a.n ?? 999) - (b.n ?? 999) || a.rubro.localeCompare(b.rubro))
-    .map((item) => ({ item, c: cifrasItem(item, datos.facturas, datos.movimientos) }));
+    .map((item) => ({ item, c: cifrasItem(item, datos.facturas, datos.movimientos, datos.asignaciones ?? []) }));
 }
 
 /** Factura que Magrausa emite a Terra Mare (refactura de lo que pagó por cuenta de TM). */

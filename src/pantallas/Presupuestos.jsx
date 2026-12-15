@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useState, Fragment } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { filasItems, totales, idsFacturaCompartida, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, aNumero } from '../lib/formato.js';
 import { SelectorHito, NuevoHito } from '../componentes/Hitos.jsx';
 import { abrirArchivo } from '../componentes/Archivos.jsx';
+import { BarraFactura, RepartoFactura } from '../componentes/RepartoFactura.jsx';
 
 export default function Presupuestos({ ctx }) {
   const { datos, editor } = ctx;
   const [verOpcionales, setVerOpcionales] = useState(true);
+  const [abierto, setAbierto] = useState(null);
 
   const filas = filasItems(datos, (i) => verOpcionales || i.tipo === 'base');
   const grupos = [...datos.hitos.map((h) => ({ clave: h.n, titulo: `Hito ${h.n} · ${h.nombre}`, sub: h.tareas ? `Tareas ${h.tareas} del Anexo I` : null })), { clave: null, titulo: 'Sin hito' }];
@@ -32,16 +34,18 @@ export default function Presupuestos({ ctx }) {
               <table className="tabla presupuesto">
                 <colgroup>
                   <col className="c-n" /><col /><col className="c-monto" /><col className="c-monto" /><col className="c-monto" /><col className="c-monto" />
-                  <col className="c-estado" /><col className="c-pais" /><col className="c-docs" />
+                  <col className="c-factura" /><col className="c-estado" /><col className="c-pais" /><col className="c-docs" />
                 </colgroup>
                 <thead><tr>
                   <th className="num">N°</th><th>Rubro · proveedor</th>
                   <th className="num">Cotizado</th><th className="num" title="Lo que ya está en una factura a nombre de Terra Mare">Facturado</th><th className="num">Pagado</th><th className="num">Pendiente</th>
+                  <th title="Qué % del gasto ya está en alguna factura de Magrausa (emitida o en armado). Tocá para repartirlo.">En factura</th>
                   <th>Estado</th><th>Pagado en</th><th>Factura</th>
                 </tr></thead>
                 <tbody>
                   {f.map(({ item, c }) => (
-                    <tr key={item.id} className={`fila-link${item.incluir ? '' : ' apagada'}`} onClick={(e) => { if (!e.target.closest('button, a, select')) window.location.hash = `#/item/${item.id}`; }}>
+                    <Fragment key={item.id}>
+                    <tr className={`fila-link${item.incluir ? '' : ' apagada'}`} onClick={(e) => { if (!e.target.closest('button, a, select')) window.location.hash = `#/item/${item.id}`; }}>
                       <td className="num">{item.n ?? ''}</td>
                       <td>
                         <a href={`#/item/${item.id}`}>{item.rubro}</a>
@@ -53,14 +57,17 @@ export default function Presupuestos({ ctx }) {
                       <td className={`num${c.desvio > 0 ? ' rojo' : ''}`} title={[c.costo > c.facturado && `Facturas del taller a Magrausa: ${usd(c.costo)}`, c.desvio && `Desvío ${usd(c.desvio)}`].filter(Boolean).join(' · ')}>{c.facturado ? usd(c.facturado) : '—'}</td>
                       <td className={`num${c.marcado ? ' marcado' : ''}`} title={c.marcado ? `Marcado pagado a mano: ${usd(c.marcado)} sin pago cargado en la cuenta` : ''}>{c.pagado ? usd(c.pagado) : '—'}</td>
                       <td className="num fuerte">{c.pendiente ? usd(c.pendiente) : '—'}</td>
+                      <td><button className={`boton-barra${abierto === item.id ? ' activo' : ''}`} title="Repartir en facturas de Magrausa" onClick={() => setAbierto(abierto === item.id ? null : item.id)}><BarraFactura c={c} /></button></td>
                       <td><CambioRapido ctx={ctx} item={item} campo="estado_pago" valor={c.estado} auto={c.automatico} opciones={ESTADOS_PAGO} chip /></td>
                       <td><CambioRapido ctx={ctx} item={item} campo="pagado_en" valor={c.pais} auto={c.paisAuto} opciones={Object.fromEntries(Object.entries(PAISES_PAGO).map(([k, v]) => [k, [v]]))} /></td>
                       <td><Adjuntos ctx={ctx} item={item} c={c} /></td>
                     </tr>
+                    {abierto === item.id && <tr className="expandida"><td></td><td colSpan={9}><RepartoFactura ctx={ctx} item={item} c={c} /></td></tr>}
+                    </Fragment>
                   ))}
                   <tr className="total">
                     <td></td><td>Subtotal</td>
-                    <td className="num">{usd(t.incluido)}</td><td className="num">{usd(t.facturado)}</td><td className="num">{usd(t.pagado)}</td><td className="num">{usd(t.pendiente)}</td><td></td><td></td><td></td>
+                    <td className="num">{usd(t.incluido)}</td><td className="num">{usd(t.facturado)}</td><td className="num">{usd(t.pagado)}</td><td className="num">{usd(t.pendiente)}</td><td></td><td></td><td></td><td></td>
                   </tr>
                 </tbody>
               </table>

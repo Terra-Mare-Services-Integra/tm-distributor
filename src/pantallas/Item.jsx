@@ -5,12 +5,13 @@ import { usd, usd2, fecha, aNumero } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo } from '../componentes/Archivos.jsx';
 import { SelectorHito } from '../componentes/Hitos.jsx';
 import { Movimientos } from '../componentes/Movimiento.jsx';
+import { RepartoFactura } from '../componentes/RepartoFactura.jsx';
 
 export default function Item({ ctx, id }) {
   const { datos, editor, recargar } = ctx;
   const item = datos.items.find((i) => i.id === id);
   if (!item) return <><p className="aviso">No encontré ese ítem.</p><a href="#/presupuestos">← Presupuestos</a></>;
-  const c = cifrasItem(item, datos.facturas, datos.movimientos);
+  const c = cifrasItem(item, datos.facturas, datos.movimientos, datos.asignaciones ?? []);
   const lineas = datos.lineas.filter((l) => l.item_id === id);
   const sumaLineas = totalLineas(lineas);
   const facturas = datos.facturas.filter((f) => f.item_id === id);
@@ -67,6 +68,11 @@ export default function Item({ ctx, id }) {
         <h3>Pagos</h3>
         <Movimientos ctx={ctx} movs={[...pagos].sort((x, y) => x.fecha.localeCompare(y.fecha))} tipos={['pago', 'pago_directo']} itemId={id}
           textoNuevo="+ Pago" vacio="Sin pagos cargados." />
+      </section>
+
+      <section>
+        <h3>En facturas de Magrausa</h3>
+        <RepartoFactura ctx={ctx} item={item} c={c} />
       </section>
 
       <section>
