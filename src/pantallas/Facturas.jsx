@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { usd2, fecha, aNumero, hoy } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo, subirArchivos } from '../componentes/Archivos.jsx';
-import { idsFacturaCompartida } from '../lib/calculos.js';
+import { idsFacturaCompartida, aTerraMare, cifrasItem } from '../lib/calculos.js';
 
 export const pagadoDeFactura = (datos, id) =>
   datos.movimientos.filter((m) => m.factura_id === id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + Number(m.monto), 0);
@@ -16,7 +16,18 @@ export default function Facturas({ ctx }) {
   const { datos, editor, recargar } = ctx;
   const [filtro, setFiltro] = useState('');
   const lista = datos.facturas.filter((f) => !filtro || `${f.proveedor} ${f.numero} ${f.concepto}`.toLowerCase().includes(filtro.toLowerCase()));
-  const totalUsd = lista.filter((f) => f.moneda === 'USD').reduce((s, f) => s + Number(f.total), 0);
+  const sumaUsd = (fs) => fs.filter((f) => f.moneda === 'USD').reduce((s, f) => s + Number(f.total), 0);
+  const totalTM = sumaUsd(lista.filter(aTerraMare)), totalTalleres = sumaUsd(lista.filter((f) => !aTerraMare(f)));
+  // Factura de Magrausa a TM: se da por pagada con lo pagado al ítem (sale de los giros).
+  const pagadoLinea = (f) => {
+    const item = datos.items.find((i) => i.id === f.item_id);
+    if (item?.estado_pago === 'pagado') return Number(f.total);
+    if (!aTerraMare(f) || !item) return pagadoDeFactura(datos, f.id);
+    const hermanas = datos.facturas.filter((x) => x.item_id === f.item_id && aTerraMare(x) && x.moneda === 'USD');
+    let resto = cifrasItem(item, datos.facturas, datos.movimientos).registrado;
+    for (const x of hermanas) { const toca = Math.min(resto, Number(x.total)); if (x.id === f.id) return toca; resto -= toca; }
+    return 0;
+  };
 
   async function vincular(id, item_id) {
     const { error } = await supabase.from('dist_facturas').update({ item_id: item_id || null }).eq('id', id);
@@ -36,8 +47,7 @@ export default function Facturas({ ctx }) {
           <thead><tr><th>Fecha</th><th>Proveedor</th><th>Número</th><th>Concepto</th><th>Ítem del presupuesto</th><th className="num">Total</th><th>Estado</th><th>Archivos</th></tr></thead>
           <tbody>
             {lista.map((f) => {
-              const marcada = datos.items.find((i) => i.id === f.item_id)?.estado_pago === 'pagado';
-              const pagado = marcada ? Number(f.total) : pagadoDeFactura(datos, f.id);
+              const pagado = pagadoLinea(f);
               const idsFac = idsFacturaCompartida(datos.facturas, [f]);
               const docs = datos.documentos.filter((d) => idsFac.has(d.factura_id));
               return (
@@ -56,7 +66,10 @@ export default function Facturas({ ctx }) {
                 </tr>
               );
             })}
-            {lista.length > 0 && <tr className="total"><td colSpan={5}>Total USD</td><td className="num">{usd2(totalUsd)}</td><td colSpan={2}></td></tr>}
+            {lista.length > 0 && <>
+              <tr className="total"><td colSpan={5}>Total USD facturado a Terra Mare</td><td className="num">{usd2(totalTM)}</td><td colSpan={2}></td></tr>
+              <tr className="total"><td colSpan={5}>Total USD de talleres a nombre de Magrausa</td><td className="num">{usd2(totalTalleres)}</td><td colSpan={2}></td></tr>
+            </>}
           </tbody>
         </table>
       </div>

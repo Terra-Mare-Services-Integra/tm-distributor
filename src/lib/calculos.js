@@ -44,15 +44,17 @@ export function totalLineas(lineas) {
 /**
  * Cifras por ítem: cotizado, incluido (si incluir), facturado, pagado y pendiente.
  * Facturado = lo que ya está en una factura a nombre de Terra Mare.
- * Costo = todas las facturas del ítem (también las de los talleres a Magrausa): es lo que va a costar.
+ * Costo = lo facturado al ítem: el mayor entre las facturas a TM y las de los talleres a Magrausa (no se suman).
  * Pendiente = lo que falta pagar del mayor entre lo cotizado-incluido y el costo facturado.
  */
 export function cifrasItem(item, facturas, movimientos) {
   const cotizado = item.monto_cotizado == null ? null : n(item.monto_cotizado);
   const incluido = item.incluir ? n(cotizado) : 0;
   const usdDelItem = facturas.filter((f) => f.item_id === item.id && f.moneda === 'USD');
-  const costo = r2(usdDelItem.reduce((s, f) => s + n(f.total), 0));
+  // Magrausa refactura a TM lo que le facturan los talleres: se toma el mayor de los dos lados, sin sumarlos.
   const facturado = r2(usdDelItem.filter(aTerraMare).reduce((s, f) => s + n(f.total), 0));
+  const delTaller = r2(usdDelItem.filter((f) => !aTerraMare(f)).reduce((s, f) => s + n(f.total), 0));
+  const costo = Math.max(facturado, delTaller);
   const registrado = r2(movimientos.filter((m) => m.item_id === item.id && (m.tipo === 'pago' || m.tipo === 'pago_directo')).reduce((s, m) => s + n(m.monto), 0));
   const esperado = item.incluir ? Math.max(incluido, costo) : costo;
   // Marcado "Pagado" a mano: se da por pagado lo facturado o, si no hay factura, lo cotizado,

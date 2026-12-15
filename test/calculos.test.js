@@ -23,6 +23,12 @@ test('facturado: solo lo facturado a Terra Mare; la factura del taller a Magraus
   assert.deepEqual([c.facturado, c.costo, c.pendiente, c.desvio], [0, 320, 20, 70]);
 });
 
+test('refactura de Magrausa: la factura del taller y la de Magrausa a TM no se suman', () => {
+  const item = { id: 'a', incluir: true, monto_cotizado: 250 };
+  const c = cifrasItem(item, [{ item_id: 'a', moneda: 'USD', total: 300, emitida_a: 'MAGRAUSA' }, { item_id: 'a', moneda: 'USD', total: 300, emitida_a: 'TERRA MARE SERVICE S.A' }], movs);
+  assert.deepEqual([c.facturado, c.costo, c.pendiente], [300, 300, 0]);
+});
+
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {
   const datos = {
     items: [{ id: 'g', incluir: true, monto_cotizado: 1000, pagado_en: 'argentina', n: 1, rubro: 'grúa' }], facturas: [],
