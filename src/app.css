@@ -235,3 +235,14 @@ button.cuenta .etiqueta{ margin-top:6px; }
 
 .renglon-texto{ font-size:12px; }
 .renglon-item + .renglon-item::before{ content:' · '; }
+
+/* Armado de la factura de una transferencia */
+.armado{ border:1px solid var(--border-subtle); border-left:4px solid var(--tm-blue); padding:16px 18px; }
+.armado h3.sub{ margin-top:20px; }
+.barra-armado{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:8px; }
+.progreso{ flex:1 1 240px; max-width:420px; height:8px; background:var(--tm-blue-050); }
+.progreso > div{ height:100%; background:var(--tm-blue); }
+.progreso > div.excede{ background:var(--tm-critical); }
+.asignacion{ display:flex; align-items:center; gap:8px; }
+.asignacion a{ flex:1; }
+textarea.celda.renglon{ width:100%; min-width:280px; font:inherit; font-size:12px; resize:vertical; }

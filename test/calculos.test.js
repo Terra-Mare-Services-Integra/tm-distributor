@@ -1,7 +1,7 @@
 // Números inventados: no coinciden con valores reales del proyecto.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa, repartir, pagadoPorQuien, cuentasPorPagador } from '../src/lib/calculos.js';
+import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa, repartir, pagadoPorQuien, cuentasPorPagador, facturacionPorGiro, agruparRenglones } from '../src/lib/calculos.js';
 import { aNumero } from '../src/lib/formato.js';
 
 const movs = [
@@ -67,6 +67,23 @@ test('cuenta por pagador: giros por lo enviado + pagos directos − reintegros, 
   assert.deepEqual([c.PL.giros, c.PL.directos, c.PL.reintegros, c.PL.saldo], [20000, 300, 5000, 15300]);
   assert.deepEqual(c.PL.movimientos.map((m) => m.saldo), [20000, 20300, 15300]);
   assert.equal(c.TM.saldo, 150);
+});
+
+test('factura por transferencia: facturado + armado contra lo enviado; armado descuenta de lo que falta ubicar', () => {
+  const datos = {
+    items: [{ id: 'a', n: 1, rubro: 'pintura', incluir: true, monto_cotizado: 1000 }],
+    facturas: [{ id: 'f', giro_id: 'g1', total: 1000, numero: 'A 1', proveedor: 'Magrausa', emitida_a: 'TERRA MARE', item_id: 'a', moneda: 'USD' }],
+    movimientos: [
+      { id: 'g1', fecha: '2030-01-01', tipo: 'giro', monto: 1000, enviado: 1000, ordenante: 'BG' },
+      { id: 'g2', fecha: '2030-02-01', tipo: 'giro', monto: 1970, enviado: 2000, ordenante: 'PL' },
+      { id: 'p', fecha: '2030-02-02', tipo: 'pago', monto: 1000, item_id: 'a' },
+    ],
+    asignaciones: [{ id: 's', giro_id: 'g2', item_id: null, renglon_texto: 'GASTOS', monto: 30 }],
+  };
+  const [g1, g2] = facturacionPorGiro(datos);
+  assert.deepEqual([g1.facturado, g1.falta, g1.numeros], [1000, 0, ['A 1']]);
+  assert.deepEqual([g2.enviado, g2.asignado, g2.falta], [2000, 30, 1970]);
+  assert.deepEqual(agruparRenglones([{ id: 1, renglon_texto: 'X', monto: 10 }, { id: 2, renglon_texto: 'Y', monto: 5 }, { id: 3, renglon_texto: 'X', monto: 2.5 }]).map((r) => [r.texto, r.total, r.filas.length]), [['X', 12.5, 2], ['Y', 5, 1]]);
 });
 
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {

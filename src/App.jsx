@@ -96,6 +96,7 @@ const TABLAS = {
   lineas: () => supabase.from('dist_item_lineas').select('*').order('orden'),
   facturas: () => supabase.from('dist_facturas').select('*').order('fecha', { ascending: false }),
   movimientos: () => supabase.from('dist_movimientos').select('*').order('fecha'),
+  asignaciones: () => supabase.from('dist_asignaciones').select('*').order('orden'),
   documentos: () => supabase.from('dist_documentos').select('*').order('created_at', { ascending: false }),
 };
 

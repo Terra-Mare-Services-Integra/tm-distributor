@@ -93,18 +93,48 @@ export function filasItems(datos, filtro = () => true) {
 export const esDeMagrausa = (f) => /magrausa/i.test(f.proveedor ?? '') && aTerraMare(f);
 
 /**
- * Próxima factura de Magrausa: por ítem, lo que Magrausa pagó por cuenta de TM (pagos cargados + lo marcado
- * "Pagado" a mano si no es de Argentina) menos lo que ya facturó. Solo ítems con algo por facturar.
+ * Por ítem: lo que Magrausa pagó por cuenta de TM (pagos cargados + lo marcado "Pagado" a mano si no es de Argentina)
+ * menos lo que ya facturó y lo que ya está en el armado de una factura. resto > 0 = falta ubicarlo en una factura.
  */
 export function porFacturarMagrausa(datos) {
   return filasItems(datos).map(({ item, c }) => {
     const pagos = datos.movimientos.filter((m) => m.item_id === item.id && m.tipo === 'pago');
     const gastado = r2(pagos.reduce((s, m) => s + n(m.monto), 0) + (c.pais === 'argentina' ? 0 : c.marcado));
     const facturado = r2(datos.facturas.filter((f) => f.item_id === item.id && f.moneda === 'USD' && esDeMagrausa(f)).reduce((s, f) => s + n(f.total), 0));
+    const asignado = r2((datos.asignaciones ?? []).filter((x) => x.item_id === item.id).reduce((s, x) => s + n(x.monto), 0));
     const delTaller = datos.facturas.filter((f) => f.item_id === item.id && !aTerraMare(f) && f.numero).map((f) => f.numero);
     const concepto = [item.rubro, item.proveedor].filter(Boolean).join(' – ') + (delTaller.length ? ` (fact. ${delTaller.join(', ')})` : '');
-    return { item, pagos, gastado, facturado, resto: r2(gastado - facturado), concepto };
+    return { item, pagos, gastado, facturado, asignado, resto: r2(gastado - facturado - asignado), concepto };
   });
+}
+
+/**
+ * Cada factura de Magrausa corresponde a una transferencia (giro) y tiene que sumar lo enviado.
+ * Por giro: lo facturado (facturas con ese giro), lo que está en armado y lo que falta.
+ */
+export function facturacionPorGiro(datos) {
+  return datos.movimientos.filter((m) => m.tipo === 'giro')
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((giro) => {
+      const enviado = r2(n(giro.enviado ?? giro.monto));
+      const facturas = datos.facturas.filter((f) => f.giro_id === giro.id);
+      const asignaciones = (datos.asignaciones ?? []).filter((x) => x.giro_id === giro.id).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+      const facturado = r2(facturas.reduce((s, f) => s + n(f.total), 0));
+      const asignado = r2(asignaciones.reduce((s, x) => s + n(x.monto), 0));
+      const numeros = [...new Set(facturas.map((f) => f.numero))];
+      return { giro, enviado, facturas, numeros, facturado, asignaciones, asignado, falta: r2(enviado - facturado - asignado) };
+    });
+}
+
+/** Renglones de una factura: los que tienen el mismo texto van juntos (un renglón, varios ítems). */
+export function agruparRenglones(filas, texto = (f) => f.renglon_texto) {
+  const m = new Map();
+  for (const f of filas) {
+    const k = (texto(f) || '').trim() || `sin-texto-${f.id}`;
+    if (!m.has(k)) m.set(k, { texto: (texto(f) || '').trim(), filas: [], total: 0 });
+    const g = m.get(k); g.filas.push(f); g.total = r2(g.total + n(f.monto ?? f.total));
+  }
+  return [...m.values()];
 }
 
 /** Reparte un monto según porcentajes; el redondeo queda en la última parte para que sume exacto. */
