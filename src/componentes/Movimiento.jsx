@@ -6,7 +6,7 @@ import { ListaArchivos, SubirArchivo, subirArchivos } from './Archivos.jsx';
 import { OpcionesItems, pagadoDeFactura } from '../pantallas/Facturas.jsx';
 
 const PAGOS = ['pago', 'pago_directo'];
-const conOrdenante = (tipo) => tipo === 'giro' || tipo === 'pago_directo';
+const conOrdenante = (tipo) => tipo === 'giro' || tipo === 'pago_directo' || tipo === 'reintegro';
 
 /**
  * Lista de movimientos (giros o pagos) con Editar y "+ Nuevo". `tipos` limita qué se puede cargar;
@@ -43,11 +43,11 @@ export function Movimientos({ ctx, movs, tipos, itemId, textoNuevo, vacio }) {
   );
 }
 
-function Movimiento({ ctx, mov, tipos, itemId, textoNuevo, cerrar }) {
+export function Movimiento({ ctx, mov, tipos, itemId, textoNuevo, cerrar, ordenante = '' }) {
   const { datos, recargar } = ctx;
   const inicial = mov
     ? { ...mov, monto: String(mov.monto).replace('.', ','), enviado: mov.enviado == null ? '' : String(mov.enviado).replace('.', ','), item_id: mov.item_id ?? '', factura_id: mov.factura_id ?? '', ordenante: mov.ordenante ?? '' }
-    : { fecha: hoy(), tipo: tipos[0], descripcion: '', monto: '', enviado: '', ordenante: '', item_id: itemId ?? '', factura_id: '', asiento_magrausa: '', nota: '' };
+    : { fecha: hoy(), tipo: tipos[0], descripcion: '', monto: '', enviado: '', ordenante, item_id: itemId ?? '', factura_id: '', asiento_magrausa: '', nota: '' };
   const [f, setF] = useState(inicial);
   // Quién pagó (pago directo): uno o varios pagadores con su porcentaje; cada parte se guarda como un pago.
   const [reparto, setReparto] = useState([{ ordenante: inicial.ordenante ?? '', pct: '100' }]);
@@ -120,9 +120,9 @@ function Movimiento({ ctx, mov, tipos, itemId, textoNuevo, cerrar }) {
         <label>{f.tipo === 'giro' ? 'Monto acreditado por Magrausa' : f.tipo === 'ajuste' ? 'Monto (+ suma / − resta al saldo)' : 'Monto'} (USD)
           <input required inputMode="decimal" value={f.monto} onChange={set('monto')} /></label>
         {f.tipo === 'giro' && <label>Monto enviado (USD)<input inputMode="decimal" value={f.enviado} onChange={set('enviado')} /></label>}
-        {f.tipo === 'giro' && <label>Ordenante<input list="ordenantes" value={f.ordenante} onChange={set('ordenante')} placeholder="PL, BG, TM…" /></label>}
+        {(f.tipo === 'giro' || f.tipo === 'reintegro') && <label>{f.tipo === 'giro' ? 'Ordenante' : 'Reintegro a'}<input list="ordenantes" required={f.tipo === 'reintegro'} value={f.ordenante} onChange={set('ordenante')} placeholder="PL, BG, TM…" /></label>}
         <datalist id="ordenantes">{ordenantes.map((o) => <option key={o} value={o} />)}</datalist>
-        {f.tipo !== 'pago_directo' && <label>Asiento Magrausa<input value={f.asiento_magrausa} onChange={set('asiento_magrausa')} /></label>}
+        {f.tipo !== 'pago_directo' && f.tipo !== 'reintegro' && <label>Asiento Magrausa<input value={f.asiento_magrausa} onChange={set('asiento_magrausa')} /></label>}
       </div>
       {f.tipo === 'pago_directo' && (
         <div className="reparto">

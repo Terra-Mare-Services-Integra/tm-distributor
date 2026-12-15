@@ -1,7 +1,7 @@
 // Números inventados: no coinciden con valores reales del proyecto.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa, repartir, pagadoPorQuien } from '../src/lib/calculos.js';
+import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa, repartir, pagadoPorQuien, cuentasPorPagador } from '../src/lib/calculos.js';
 import { aNumero } from '../src/lib/formato.js';
 
 const movs = [
@@ -53,6 +53,20 @@ test('reparto por porcentaje: suma exacto y el redondeo va a la última parte', 
   assert.deepEqual(repartir(414.33, [50, 50]), [207.17, 207.16]);
   assert.deepEqual(repartir(100, [33.33, 33.33, 33.34]), [33.33, 33.33, 33.34]);
   assert.deepEqual(pagadoPorQuien([{ item_id: 'v', tipo: 'pago_directo', monto: 207.17, ordenante: 'TM' }, { item_id: 'v', tipo: 'pago_directo', monto: 207.16, ordenante: 'PL' }], 'v'), { TM: 207.17, PL: 207.16 });
+});
+
+test('cuenta por pagador: giros por lo enviado + pagos directos − reintegros, con saldo acumulado', () => {
+  const datos = { movimientos: [
+    { id: 'g', fecha: '2030-01-01', tipo: 'giro', monto: 19980, enviado: 20000, ordenante: 'PL' },
+    { id: 'p', fecha: '2030-01-02', tipo: 'pago', monto: 500, item_id: 'x' },
+    { id: 'd', fecha: '2030-01-03', tipo: 'pago_directo', monto: 300, ordenante: 'PL' },
+    { id: 'r', fecha: '2030-01-04', tipo: 'reintegro', monto: 5000, ordenante: 'PL' },
+    { id: 't', fecha: '2030-01-05', tipo: 'pago_directo', monto: 150 },
+  ] };
+  const c = Object.fromEntries(cuentasPorPagador(datos).map((x) => [x.pagador, x]));
+  assert.deepEqual([c.PL.giros, c.PL.directos, c.PL.reintegros, c.PL.saldo], [20000, 300, 5000, 15300]);
+  assert.deepEqual(c.PL.movimientos.map((m) => m.saldo), [20000, 20300, 15300]);
+  assert.equal(c.TM.saldo, 150);
 });
 
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {

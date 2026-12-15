@@ -5,6 +5,7 @@ import Presupuestos from './pantallas/Presupuestos.jsx';
 import Item from './pantallas/Item.jsx';
 import Facturas from './pantallas/Facturas.jsx';
 import FacturasMagrausa from './pantallas/FacturasMagrausa.jsx';
+import Cuentas from './pantallas/Cuentas.jsx';
 import Documentos from './pantallas/Documentos.jsx';
 
 const MENU = [
@@ -12,6 +13,7 @@ const MENU = [
   ['#/presupuestos', 'Presupuestos'],
   ['#/facturas-magrausa', 'Facturas Magrausa'],
   ['#/facturas', 'Facturas proveedores'],
+  ['#/cuentas', 'Cuentas por pagador'],
   ['#/documentos', 'Documentos'],
 ];
 
@@ -135,6 +137,7 @@ function Distributor({ ruta }) {
       {!item && ruta.startsWith('#/presupuestos') && <Presupuestos ctx={ctx} />}
       {ruta === '#/facturas-magrausa' && <FacturasMagrausa ctx={ctx} />}
       {ruta === '#/facturas' && <Facturas ctx={ctx} />}
+      {ruta === '#/cuentas' && <Cuentas ctx={ctx} />}
       {ruta.startsWith('#/documentos') && <Documentos ctx={ctx} />}
       {(ruta === '#/' || ruta === '#' || ruta === '') && <Resumen ctx={ctx} />}
     </main>

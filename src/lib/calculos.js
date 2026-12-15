@@ -13,6 +13,7 @@ export const TIPOS_MOV = {
   pago: 'Pago de Magrausa (Uruguay)',
   pago_directo: 'Pago directo (no pasa por Magrausa)',
   ajuste: 'Ajuste de saldo',
+  reintegro: 'Reintegro de TM',
 };
 
 const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
@@ -122,6 +123,30 @@ export function pagadoPorQuien(movimientos, itemId) {
     r[k] = r2((r[k] ?? 0) + n(m.monto));
   }
   return r;
+}
+
+/**
+ * Cuenta corriente de cada pagador (PL, BG, TM…): lo que puso (giros a Magrausa por lo enviado, pagos directos)
+ * menos lo que Terra Mare le reintegró. Saldo = a favor del pagador.
+ */
+export function cuentasPorPagador(datos) {
+  const cuentas = {};
+  const de = (k) => (cuentas[k] ??= { pagador: k, giros: 0, directos: 0, reintegros: 0, movimientos: [] });
+  const orden = { giro: 0, pago_directo: 1, reintegro: 2 };
+  const movs = datos.movimientos.filter((m) => m.tipo in orden)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.tipo] - orden[b.tipo] || (a.created_at ?? '').localeCompare(b.created_at ?? ''));
+  for (const m of movs) {
+    const c = de((m.ordenante || (m.tipo === 'giro' ? 'Sin ordenante' : 'TM')).trim());
+    const aporte = m.tipo === 'giro' ? n(m.enviado ?? m.monto) : m.tipo === 'pago_directo' ? n(m.monto) : 0;
+    const reintegro = m.tipo === 'reintegro' ? n(m.monto) : 0;
+    if (m.tipo === 'giro') c.giros += aporte; else if (m.tipo === 'pago_directo') c.directos += aporte; else c.reintegros += reintegro;
+    const anterior = c.movimientos.at(-1)?.saldo ?? 0;
+    c.movimientos.push({ mov: m, aporte: r2(aporte), reintegro: r2(reintegro), saldo: r2(anterior + aporte - reintegro) });
+  }
+  return Object.values(cuentas).map((c) => ({
+    ...c, giros: r2(c.giros), directos: r2(c.directos), reintegros: r2(c.reintegros),
+    aportado: r2(c.giros + c.directos), saldo: r2(c.giros + c.directos - c.reintegros),
+  })).sort((a, b) => b.aportado - a.aportado);
 }
 
 /** Ids de facturas "hermanas": una misma factura (proveedor + número) repartida en varios ítems comparte el PDF. */
