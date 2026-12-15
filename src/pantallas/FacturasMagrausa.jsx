@@ -66,12 +66,14 @@ function Balde({ ctx, g, cifras }) {
   const cerrada = g.facturas.length > 0;
   const coincide = Math.abs(g.falta) <= 0.005;
   const gastosGiro = r2(Number(g.giro.enviado ?? g.giro.monto) - Number(g.giro.monto));
-  const tieneGastos = [...g.asignaciones, ...g.facturas].some((x) => !x.item_id);
+  const tieneGastos = g.asignaciones.some((x) => !x.item_id) || g.facturas.some((x) => !x.item_id && /^gastos bancarios/i.test(x.concepto ?? ''));
 
   // Una fila por ítem: lo facturado (sumado si el ítem aparece en varios renglones) y lo que está en armado.
   const orden = (id) => itemDe(id)?.n ?? 9999;
-  const facturados = [...g.facturas.reduce((m, f) => m.set(f.item_id ?? '', r2((m.get(f.item_id ?? '') ?? 0) + Number(f.total))), new Map())]
-    .map(([id, total]) => ({ id: id || null, total })).sort((a, b) => orden(a.id) - orden(b.id));
+  // Sin ítem: gastos bancarios o un concepto propio (ej. anticipo); cada uno en su fila.
+  const sinItem = (f) => (/^gastos bancarios/i.test(f.concepto ?? '') || !f.concepto ? GASTOS : f.concepto);
+  const facturados = [...g.facturas.reduce((m, f) => { const k = f.item_id ?? `-${sinItem(f)}`; return m.set(k, { id: f.item_id, texto: f.item_id ? null : sinItem(f), total: r2((m.get(k)?.total ?? 0) + Number(f.total)) }); }, new Map()).values()]
+    .sort((a, b) => orden(a.id) - orden(b.id));
   const armado = [...g.asignaciones].sort((a, b) => orden(a.item_id) - orden(b.item_id));
 
   async function hacer(q, ...tablas) { const { error } = await q; if (error) alert(error.message); else recargar(...tablas); }
@@ -109,9 +111,9 @@ function Balde({ ctx, g, cifras }) {
         <colgroup><col className="c-n" /><col /><col className="c-usd" /><col className="c-x" /></colgroup>
         <tbody>
           {facturados.map((f) => (
-            <tr key={f.id ?? 'gastos'}>
+            <tr key={f.id ?? f.texto}>
               <td className="num ayuda">{itemDe(f.id)?.n ?? ''}</td>
-              <td className="una-linea" title={itemDe(f.id)?.rubro ?? GASTOS}>{f.id ? <a href={`#/item/${f.id}`}>{itemDe(f.id)?.rubro}</a> : GASTOS}</td>
+              <td className="una-linea" title={itemDe(f.id)?.rubro ?? f.texto}>{f.id ? <a href={`#/item/${f.id}`}>{itemDe(f.id)?.rubro}</a> : f.texto}</td>
               <td className="num">{usd2(f.total)}</td>
               <td></td>
             </tr>
