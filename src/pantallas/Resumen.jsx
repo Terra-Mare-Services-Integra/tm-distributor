@@ -33,6 +33,19 @@ export default function Resumen({ ctx }) {
         </div>
       </div>
 
+      {aportes.length > 0 && (
+        <section>
+          <h3>Aportes por empresa</h3>
+          <div className="kpis">
+            {aportes.map((c) => (
+              <Kpi key={c.pagador} titulo={`Aportó ${c.pagador}`} valor={c.aportado}
+                nota={[c.giros && `Giros ${usd(c.giros)}`, c.directos && `Pagos directos ${usd(c.directos)}`, c.reintegros && `Reintegrado ${usd(c.reintegros)}`].filter(Boolean).join(' · ')} />
+            ))}
+            <Kpi titulo="Total aportado" valor={totalAportado} nota="Giros (por lo enviado) + pagos directos" fuerte />
+          </div>
+        </section>
+      )}
+
       <section>
         <h3>Uruguay · Magrausa</h3>
         <div className="kpis">
@@ -69,19 +82,6 @@ export default function Resumen({ ctx }) {
           <Kpi titulo="Falta girar a Magrausa" valor={necesidad} nota="Pendiente Uruguay − saldo Magrausa" alerta={necesidad > 0} />
         </div>
       </section>
-
-      {aportes.length > 0 && (
-        <section>
-          <h3>Aportes por empresa</h3>
-          <div className="kpis">
-            {aportes.map((c) => (
-              <Kpi key={c.pagador} titulo={`Aportó ${c.pagador}`} valor={c.aportado}
-                nota={[c.giros && `Giros ${usd(c.giros)}`, c.directos && `Pagos directos ${usd(c.directos)}`, c.reintegros && `Reintegrado ${usd(c.reintegros)}`].filter(Boolean).join(' · ')} />
-            ))}
-            <Kpi titulo="Total aportado" valor={totalAportado} nota="Giros (por lo enviado) + pagos directos" fuerte />
-          </div>
-        </section>
-      )}
 
       {(desvios.length > 0 || sinCotizar.length > 0) && (
         <section>
