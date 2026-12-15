@@ -7,7 +7,6 @@ import { OpcionesItems } from './Facturas.jsx';
 
 const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
 const suma = (xs, f) => r2(xs.reduce((s, x) => s + Number(f(x) || 0), 0));
-const MAX_FILAS = 6;
 const texto = (v) => String(v).replace('.', ',');
 
 export default function FacturasMagrausa({ ctx }) {
@@ -129,9 +128,9 @@ function Emitir({ elegidos, total, f, setF, recargar }) {
   async function guardar(e) {
     e.preventDefault();
     setGuardando(true);
-    const filas = elegidos.map((r) => ({
+    const filas = elegidos.map((r, i) => ({
       proveedor: 'Magrausa', numero: f.numero.trim(), fecha: f.fecha, moneda: 'USD', total: aNumero(r.monto),
-      emitida_a: 'TERRA MARE SERVICE S.A', item_id: r.item_id, concepto: r.concepto.trim(),
+      emitida_a: 'TERRA MARE SERVICE S.A', item_id: r.item_id, concepto: r.concepto.trim(), renglon: i + 1, renglon_texto: r.concepto.trim(),
     }));
     const { data, error } = await supabase.from('dist_facturas').insert(filas).select('id');
     if (error) { setGuardando(false); alert(error.message); return; }
@@ -156,10 +155,9 @@ function Emitir({ elegidos, total, f, setF, recargar }) {
   );
 }
 
-/** Facturas ya emitidas por Magrausa, una tarjeta por número, con los renglones agrupados por ítem. */
+/** Facturas ya emitidas por Magrausa, una tarjeta por número, con los renglones como en el PDF y a qué ítems van. */
 function Emitidas({ ctx, facturas }) {
   const { datos, editor, recargar } = ctx;
-  const [abiertas, setAbiertas] = useState(() => new Set());
   const grupos = [...facturas.reduce((m, f) => m.set(f.numero, [...(m.get(f.numero) ?? []), f]), new Map())]
     .map(([numero, fs]) => ({ numero, fs, fecha: fs[0].fecha, total: suma(fs, (f) => f.total) }))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero.localeCompare(a.numero));
@@ -178,30 +176,32 @@ function Emitidas({ ctx, facturas }) {
         {grupos.map((g) => {
           const ids = new Set(g.fs.map((f) => f.id));
           const docs = datos.documentos.filter((d) => ids.has(d.factura_id));
-          const porItem = [...g.fs.reduce((m, f) => m.set(f.item_id ?? '', [...(m.get(f.item_id ?? '') ?? []), f]), new Map())]
-            .map(([itemId, fs]) => ({ item: datos.items.find((i) => i.id === itemId), fs, total: suma(fs, (f) => f.total) }))
-            .sort((a, b) => (a.item?.n ?? 999) - (b.item?.n ?? 999));
+          // Renglones como están impresos en la factura; uno puede repartirse en varios ítems.
+          const renglones = [...g.fs.reduce((m, f) => { const k = f.renglon ?? `f-${f.id}`; return m.set(k, [...(m.get(k) ?? []), f]); }, new Map())]
+            .map(([clave, fs]) => ({ clave, n: fs[0].renglon, texto: fs[0].renglon_texto || fs[0].concepto, fs, total: suma(fs, (f) => f.total) }))
+            .sort((a, b) => (a.n ?? 999) - (b.n ?? 999) || (datos.items.find((i) => i.id === a.fs[0].item_id)?.n ?? 999) - (datos.items.find((i) => i.id === b.fs[0].item_id)?.n ?? 999));
           return (
             <article key={g.numero} className="factura-magrausa">
               <header>
-                <div><div className="overline">{g.numero}</div><div className="ayuda">{fecha(g.fecha)} · {porItem.length} ítems</div></div>
+                <div><div className="overline">{g.numero}</div><div className="ayuda">{fecha(g.fecha)} · {renglones.length} renglones</div></div>
                 <div className="kpi-valor mono">USD {usd2(g.total)}</div>
               </header>
               <table className="tabla">
+                <thead><tr><th>Concepto</th><th className="num">Total</th></tr></thead>
                 <tbody>
-                  {(abiertas.has(g.numero) ? porItem : porItem.slice(0, MAX_FILAS)).map(({ item, fs, total }) => (
-                    <tr key={item?.id ?? 'sin'}>
-                      <td className="num">{item?.n ?? ''}</td>
-                      <td>{item ? <a href={`#/item/${item.id}`}>{item.rubro}</a> : <span className="ayuda">Sin ítem</span>}
-                        <div className="ayuda una-linea" title={fs.map((f) => f.concepto).join('\n')}>{fs.map((f) => f.concepto).filter(Boolean).join(' · ')}</div></td>
-                      <td className="num">{usd2(total)}</td>
+                  {renglones.map((r) => (
+                    <tr key={r.clave}>
+                      <td><div className="renglon-texto">{r.texto}</div>
+                        <div className="ayuda">{r.fs.map((f) => {
+                          const item = datos.items.find((i) => i.id === f.item_id);
+                          return <span key={f.id} className="renglon-item">{item ? <a href={`#/item/${item.id}`}>{item.n}. {item.rubro}</a> : 'Sin ítem'}{r.fs.length > 1 ? ` ${usd2(f.total)}` : ''}</span>;
+                        })}</div></td>
+                      <td className="num">{usd2(r.total)}</td>
                     </tr>
                   ))}
+                  <tr className="total"><td>Total factura</td><td className="num">{usd2(g.total)}</td></tr>
                 </tbody>
               </table>
-              {porItem.length > MAX_FILAS && <button className="terciario chico ver-mas" onClick={() => setAbiertas((s) => {
-                const n = new Set(s); if (n.has(g.numero)) n.delete(g.numero); else n.add(g.numero); return n;
-              })}>{abiertas.has(g.numero) ? 'Ver menos' : `Ver todos (${porItem.length - MAX_FILAS} más)`}</button>}
               <footer>
                 <ListaArchivos ctx={ctx} docs={docs} vacio="Falta el PDF." />
                 <SubirArchivo ctx={ctx} vinculos={{ factura_id: g.fs[0].id, tipo: 'factura', fecha: g.fecha }} texto="+ PDF" />
