@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { cifrasItem, totalLineas, idsFacturaCompartida, aTerraMare, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
+import { cifrasItem, totalLineas, idsFacturaCompartida, aTerraMare, pagadoPorQuien, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, usd2, fecha, aNumero } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo } from '../componentes/Archivos.jsx';
 import { SelectorHito } from '../componentes/Hitos.jsx';
@@ -18,6 +18,7 @@ export default function Item({ ctx, id }) {
   const idsFac = idsFacturaCompartida(datos.facturas, facturas);
   const docs = datos.documentos.filter((d) => d.item_id === id || idsFac.has(d.factura_id) || pagos.some((p) => p.id === d.movimiento_id));
   const hito = datos.hitos.find((h) => h.n === item.hito);
+  const quien = pagadoPorQuien(datos.movimientos, id);
 
   return (
     <>
@@ -35,7 +36,8 @@ export default function Item({ ctx, id }) {
         <div className="kpi"><div className="etiqueta">Facturado a TM</div><div className="kpi-valor mono">{usd(c.facturado)}</div>
           {c.costo > c.facturado && <div className="ayuda">Facturas del taller: {usd(c.costo)}</div>}
           {c.desvio ? <div className={`ayuda${c.desvio > 0 ? ' rojo' : ''}`}>Desvío {c.desvio > 0 ? '+' : ''}{usd(c.desvio)}</div> : null}</div>
-        <div className="kpi"><div className="etiqueta">Pagado</div><div className="kpi-valor mono">{usd(c.pagado)}</div></div>
+        <div className="kpi"><div className="etiqueta">Pagado</div><div className="kpi-valor mono">{usd(c.pagado)}</div>
+          {Object.keys(quien).length > 0 && <div className="ayuda">{Object.entries(quien).map(([k, v]) => `${k} ${usd(v)} (${Math.round((v / c.pagado) * 100)}%)`).join(' · ')}{c.pagado - Object.values(quien).reduce((s, v) => s + v, 0) > 0.005 ? ' · resto vía Magrausa' : ''}</div>}</div>
         <div className="kpi"><div className="etiqueta">Pendiente</div><div className="kpi-valor mono">{usd(c.pendiente)}</div>{!item.incluir && <div className="ayuda">No incluido en el total</div>}</div>
       </div>
 

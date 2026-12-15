@@ -222,3 +222,6 @@ select.rapido.chip{ font-size:12px; padding:1px 6px; }
 .tabla.borrador td{ vertical-align:top; }
 .tabla.borrador input.celda{ min-width:320px; }
 .corto-monto{ width:120px; }
+
+.reparto{ display:flex; flex-direction:column; gap:6px; margin:12px 0; }
+.reparto .fila{ align-items:center; }

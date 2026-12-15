@@ -106,6 +106,24 @@ export function porFacturarMagrausa(datos) {
   });
 }
 
+/** Reparte un monto según porcentajes; el redondeo queda en la última parte para que sume exacto. */
+export function repartir(total, pcts) {
+  const t = n(total);
+  const partes = pcts.map((p) => r2(t * n(p) / 100));
+  if (partes.length) partes[partes.length - 1] = r2(t - partes.slice(0, -1).reduce((s, x) => s + x, 0));
+  return partes;
+}
+
+/** Lo pagado directo (sin Magrausa) a un ítem, por quién pagó. */
+export function pagadoPorQuien(movimientos, itemId) {
+  const r = {};
+  for (const m of movimientos.filter((x) => x.item_id === itemId && x.tipo === 'pago_directo')) {
+    const k = (m.ordenante || 'TM').trim();
+    r[k] = r2((r[k] ?? 0) + n(m.monto));
+  }
+  return r;
+}
+
 /** Ids de facturas "hermanas": una misma factura (proveedor + número) repartida en varios ítems comparte el PDF. */
 export function idsFacturaCompartida(facturas, delItem) {
   const claves = new Set(delItem.map((f) => `${f.proveedor}|${f.numero}`));

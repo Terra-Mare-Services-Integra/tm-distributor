@@ -1,7 +1,7 @@
 // Números inventados: no coinciden con valores reales del proyecto.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa } from '../src/lib/calculos.js';
+import { cifrasItem, totalLineas, filasItems, cuentasPorPais, porFacturarMagrausa, repartir, pagadoPorQuien } from '../src/lib/calculos.js';
 import { aNumero } from '../src/lib/formato.js';
 
 const movs = [
@@ -47,6 +47,12 @@ test('próxima factura de Magrausa: lo pagado por Magrausa menos lo ya facturado
   assert.equal(r.b.resto, 260);
   assert.equal(r.b.concepto, 'radio – EM (fact. 37506)');
   assert.equal(r.c.resto, 0);
+});
+
+test('reparto por porcentaje: suma exacto y el redondeo va a la última parte', () => {
+  assert.deepEqual(repartir(414.33, [50, 50]), [207.17, 207.16]);
+  assert.deepEqual(repartir(100, [33.33, 33.33, 33.34]), [33.33, 33.33, 33.34]);
+  assert.deepEqual(pagadoPorQuien([{ item_id: 'v', tipo: 'pago_directo', monto: 207.17, ordenante: 'TM' }, { item_id: 'v', tipo: 'pago_directo', monto: 207.16, ordenante: 'PL' }], 'v'), { TM: 207.17, PL: 207.16 });
 });
 
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {
