@@ -86,6 +86,16 @@ test('factura por transferencia: facturado + armado contra lo enviado; armado de
   assert.deepEqual(agruparRenglones([{ id: 1, renglon_texto: 'X', monto: 10 }, { id: 2, renglon_texto: 'Y', monto: 5 }, { id: 3, renglon_texto: 'X', monto: 2.5 }]).map((r) => [r.texto, r.total, r.filas.length]), [['X', 12.5, 2], ['Y', 5, 1]]);
 });
 
+test('en factura de Magrausa solo entra lo que paga Magrausa, no lo pagado directo desde el exterior', () => {
+  const grua = { id: 'g', incluir: false, monto_cotizado: 8720 };
+  const directo = [{ item_id: 'g', tipo: 'pago_directo', monto: 2616, ordenante: 'PL' }];
+  assert.equal(cifrasItem(grua, [], directo).gasto, 0);
+  assert.equal(cifrasItem(grua, [], directo).pctFactura, null);
+  const mixto = { id: 'm', incluir: true, monto_cotizado: 1000 };
+  const c = cifrasItem(mixto, [], [{ item_id: 'm', tipo: 'pago_directo', monto: 300 }, { item_id: 'm', tipo: 'pago', monto: 100 }], [{ item_id: 'm', monto: 350 }]);
+  assert.deepEqual([c.gasto, c.pctFactura], [700, 0.5]);
+});
+
 test('pago directo desde el exterior: no mueve el saldo en Magrausa y suma por quién pagó', () => {
   const datos = {
     items: [{ id: 'g', incluir: true, monto_cotizado: 1000, pagado_en: 'argentina', n: 1, rubro: 'grúa' }], facturas: [],

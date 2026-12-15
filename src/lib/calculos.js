@@ -73,8 +73,11 @@ export function cifrasItem(item, facturas, movimientos, asignaciones = []) {
   // Cuánto del gasto ya está en una factura de Magrausa (emitida o en armado), en USD y en % del gasto.
   const asignado = r2(asignaciones.filter((x) => x.item_id === item.id).reduce((s, x) => s + n(x.monto), 0));
   const enFactura = r2(facturado + asignado);
-  const gasto = r2(Math.max(esperado, pagado, n(cotizado)));
-  const pctFactura = gasto > 0 ? enFactura / gasto : null;
+  // Solo va en facturas de Magrausa lo que Magrausa paga con los giros: se descuenta lo pagado directo
+  // (PL/BG/TM desde el exterior) y, si el ítem se paga en Argentina / directo, no entra.
+  const directo = r2(pagos.filter((m) => m.tipo === 'pago_directo').reduce((s, m) => s + n(m.monto), 0));
+  const gasto = pais === 'argentina' ? 0 : r2(Math.max(Math.max(esperado, pagado, n(cotizado)) - directo, 0));
+  const pctFactura = gasto > 0 ? enFactura / gasto : enFactura > 0 ? Infinity : null;
   return { cotizado, incluido, facturado, costo, pagado, registrado, marcado, pendiente, desvio, esperado: r2(esperado), estado, automatico, pais, paisAuto, asignado, enFactura, gasto, pctFactura };
 }
 

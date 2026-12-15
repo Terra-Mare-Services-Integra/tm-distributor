@@ -9,12 +9,12 @@ export const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 
 /** Barrita de cuánto del gasto ya está en alguna factura de Magrausa. */
 export function BarraFactura({ c }) {
-  if (c.pctFactura == null) return <span className="ayuda">—</span>;
+  if (c.pctFactura == null) return <span className="ayuda">{c.pais === 'argentina' ? 'Directo' : '—'}</span>;
   const p = c.pctFactura;
   return (
     <span className={`barra-factura${p > 1.005 ? ' excede' : p >= 0.995 ? ' llena' : ''}`} title={`USD ${usd2(c.enFactura)} de ${usd2(c.gasto)} en facturas de Magrausa`}>
       <span className="pista"><span style={{ width: `${Math.min(100, p * 100)}%` }} /></span>
-      <span className="mono">{pct(p)}</span>
+      <span className="mono">{p === Infinity ? '!' : pct(p)}</span>
     </span>
   );
 }
@@ -47,7 +47,7 @@ export function RepartoFactura({ ctx, item, c }) {
     <div className="reparto-factura">
       <div className="fila-reparto encabeza">
         <BarraFactura c={c} />
-        <span className="ayuda">{c.gasto > 0 ? `USD ${usd2(c.enFactura)} de ${usd2(c.gasto)} del gasto en facturas de Magrausa` : 'Sin gasto todavía: cargá la cotización o un pago.'}</span>
+        <span className="ayuda">{c.gasto > 0 ? `USD ${usd2(c.enFactura)} de ${usd2(c.gasto)} que paga Magrausa, en facturas` : c.pais === 'argentina' ? 'Se paga directo (desde el exterior o Argentina): no va en facturas de Magrausa.' : 'Sin gasto de Magrausa todavía: cargá la cotización o un pago.'}</span>
       </div>
       {emitidas.map((f) => (
         <div key={f.numero} className="fila-reparto">
