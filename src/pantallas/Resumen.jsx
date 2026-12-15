@@ -1,4 +1,4 @@
-import { filasItems, totales, cuentasPorPais, ETAPAS } from '../lib/calculos.js';
+import { filasItems, totales, cuentasPorPais, cuentasPorPagador, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
 import { Movimientos } from '../componentes/Movimiento.jsx';
 
@@ -10,6 +10,8 @@ export default function Resumen({ ctx }) {
   const giros = datos.movimientos.filter((m) => m.tipo === 'giro' || m.tipo === 'ajuste').sort((a, b) => a.fecha.localeCompare(b.fecha));
   const quien = Object.entries(ar.porQuien).map(([k, v]) => `${k} ${usd(v)}`).join(' · ');
   const necesidad = Math.max(uy.pendiente - uy.saldo, 0);
+  const aportes = cuentasPorPagador(datos).filter((c) => c.aportado || c.reintegros);
+  const totalAportado = aportes.reduce((s, c) => s + c.aportado, 0);
   const desvios = filas.filter(({ c }) => c.desvio);
   const sinCotizar = filas.filter(({ item, c }) => item.incluir && c.cotizado == null && c.facturado === 0);
 
@@ -67,6 +69,19 @@ export default function Resumen({ ctx }) {
           <Kpi titulo="Falta girar a Magrausa" valor={necesidad} nota="Pendiente Uruguay − saldo Magrausa" alerta={necesidad > 0} />
         </div>
       </section>
+
+      {aportes.length > 0 && (
+        <section>
+          <h3>Aportes por empresa</h3>
+          <div className="kpis">
+            {aportes.map((c) => (
+              <Kpi key={c.pagador} titulo={`Aportó ${c.pagador}`} valor={c.aportado}
+                nota={[c.giros && `Giros ${usd(c.giros)}`, c.directos && `Pagos directos ${usd(c.directos)}`, c.reintegros && `Reintegrado ${usd(c.reintegros)}`].filter(Boolean).join(' · ')} />
+            ))}
+            <Kpi titulo="Total aportado" valor={totalAportado} nota="Giros (por lo enviado) + pagos directos" fuerte />
+          </div>
+        </section>
+      )}
 
       {(desvios.length > 0 || sinCotizar.length > 0) && (
         <section>
