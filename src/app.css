@@ -250,9 +250,10 @@ button.cuenta .etiqueta{ margin-top:6px; }
 .leyenda i{ display:inline-block; width:10px; height:10px; vertical-align:-1px; margin-right:3px; }
 .leyenda i.facturado{ background:#1E7A5B; } .leyenda i.armado{ background:var(--tm-blue); }
 .tabla.items-balde td{ padding-top:5px; padding-bottom:5px; }
-.tabla.items-balde td:last-child{ width:28px; }
+.tabla.items-balde{ table-layout:fixed; width:100%; }
+.tabla.items-balde col.c-n{ width:32px; } .tabla.items-balde col.c-usd{ width:96px; } .tabla.items-balde col.c-x{ width:28px; }
+.tabla.items-balde td.una-linea{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tabla.items-balde tr.en-armado td:first-child{ box-shadow:inset 3px 0 0 var(--tm-blue); }
-.item-balde{ display:flex; justify-content:space-between; gap:8px; }
 
 /* % del gasto en facturas */
 .barra-factura{ display:inline-flex; align-items:center; gap:6px; font-size:12px; }

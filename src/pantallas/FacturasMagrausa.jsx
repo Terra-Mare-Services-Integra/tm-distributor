@@ -68,13 +68,12 @@ function Balde({ ctx, g, cifras }) {
   const gastosGiro = r2(Number(g.giro.enviado ?? g.giro.monto) - Number(g.giro.monto));
   const tieneGastos = [...g.asignaciones, ...g.facturas].some((x) => !x.item_id);
 
-  // Facturas emitidas por renglón (como el PDF, sin las descripciones largas) y lo que está en armado, por ítem.
-  const renglones = [...g.facturas.reduce((m, f) => { const k = `${f.numero}|${f.renglon ?? f.id}`; return m.set(k, [...(m.get(k) ?? []), f]); }, new Map()).values()]
-    .map((fs) => ({ fs, n: fs[0].renglon, total: suma(fs, (f) => f.total) }))
-    .sort((a, b) => (a.n ?? 999) - (b.n ?? 999));
-  const armado = [...g.asignaciones].sort((a, b) => (itemDe(a.item_id)?.n ?? 9999) - (itemDe(b.item_id)?.n ?? 9999));
+  // Una fila por ítem: lo facturado (sumado si el ítem aparece en varios renglones) y lo que está en armado.
+  const orden = (id) => itemDe(id)?.n ?? 9999;
+  const facturados = [...g.facturas.reduce((m, f) => m.set(f.item_id ?? '', r2((m.get(f.item_id ?? '') ?? 0) + Number(f.total))), new Map())]
+    .map(([id, total]) => ({ id: id || null, total })).sort((a, b) => orden(a.id) - orden(b.id));
+  const armado = [...g.asignaciones].sort((a, b) => orden(a.item_id) - orden(b.item_id));
 
-  const nombre = (id) => { const i = itemDe(id); return i ? `${i.n}. ${i.rubro}` : GASTOS; };
   async function hacer(q, ...tablas) { const { error } = await q; if (error) alert(error.message); else recargar(...tablas); }
 
   async function copiar() {
@@ -107,14 +106,13 @@ function Balde({ ctx, g, cifras }) {
       </div>
 
       <table className="tabla items-balde">
+        <colgroup><col className="c-n" /><col /><col className="c-usd" /><col className="c-x" /></colgroup>
         <tbody>
-          {renglones.map((r) => (
-            <tr key={r.fs[0].id}>
-              <td>{r.fs.map((f) => <div key={f.id} className="item-balde">
-                {f.item_id ? <a href={`#/item/${f.item_id}`}>{nombre(f.item_id)}</a> : <span>{GASTOS}</span>}
-                {r.fs.length > 1 && <span className="mono ayuda">{usd2(f.total)}</span>}
-              </div>)}</td>
-              <td className="num">{usd2(r.total)}</td>
+          {facturados.map((f) => (
+            <tr key={f.id ?? 'gastos'}>
+              <td className="num ayuda">{itemDe(f.id)?.n ?? ''}</td>
+              <td className="una-linea" title={itemDe(f.id)?.rubro ?? GASTOS}>{f.id ? <a href={`#/item/${f.id}`}>{itemDe(f.id)?.rubro}</a> : GASTOS}</td>
+              <td className="num">{usd2(f.total)}</td>
               <td></td>
             </tr>
           ))}
@@ -122,14 +120,15 @@ function Balde({ ctx, g, cifras }) {
             const c = cifras.get(a.item_id);
             return (
               <tr key={a.id} className="en-armado">
-                <td>{a.item_id ? <a href={`#/item/${a.item_id}`}>{nombre(a.item_id)}</a> : GASTOS}
-                  {c?.gasto > 0 && <span className="ayuda"> · {pct(a.monto / c.gasto)} del gasto</span>}</td>
+                <td className="num ayuda">{itemDe(a.item_id)?.n ?? ''}</td>
+                <td className="una-linea" title={itemDe(a.item_id)?.rubro ?? GASTOS}>{a.item_id ? <a href={`#/item/${a.item_id}`}>{itemDe(a.item_id)?.rubro}</a> : GASTOS}
+                  {c?.gasto > 0 && c.gasto - a.monto > 0.005 && <span className="ayuda"> · {pct(a.monto / c.gasto)}</span>}</td>
                 <td className="num">{usd2(a.monto)}</td>
                 <td>{editor && <button className="terciario chico" title="Sacar del balde" onClick={() => hacer(supabase.from('dist_asignaciones').delete().eq('id', a.id), 'asignaciones')}>×</button>}</td>
               </tr>
             );
           })}
-          {!renglones.length && !armado.length && <tr><td colSpan={3} className="ayuda">Vacío. Repartí gastos desde Presupuestos o desde la lista de abajo.</td></tr>}
+          {!facturados.length && !armado.length && <tr><td colSpan={4} className="ayuda">Vacío. Repartí gastos desde Presupuestos o desde la lista de abajo.</td></tr>}
         </tbody>
       </table>
 
