@@ -47,7 +47,7 @@ export default function Presupuestos({ ctx }) {
                 </colgroup>
                 <thead><tr>
                   <th className="num">N°</th><th>Rubro · proveedor</th>
-                  <th className="num">Cotizado</th><th className="num">Facturado</th><th className="num">Pagado</th><th className="num">Pendiente</th>
+                  <th className="num">Cotizado</th><th className="num" title="Lo que ya está en una factura a nombre de Terra Mare">Facturado</th><th className="num">Pagado</th><th className="num">Pendiente</th>
                   <th>Estado</th><th>Pagado en</th><th>Factura</th>
                 </tr></thead>
                 <tbody>
@@ -61,7 +61,7 @@ export default function Presupuestos({ ctx }) {
                         <div className="ayuda una-linea" title={item.observaciones || undefined}>{[item.proveedor, item.observaciones].filter(Boolean).join(' · ') || '\u00a0'}</div>
                       </td>
                       <td className="num">{usd(c.cotizado)}</td>
-                      <td className={`num${c.desvio > 0 ? ' rojo' : ''}`} title={c.desvio ? `Desvío ${usd(c.desvio)}` : ''}>{c.facturado ? usd(c.facturado) : '—'}</td>
+                      <td className={`num${c.desvio > 0 ? ' rojo' : ''}`} title={[c.costo > c.facturado && `Facturas del taller a Magrausa: ${usd(c.costo)}`, c.desvio && `Desvío ${usd(c.desvio)}`].filter(Boolean).join(' · ')}>{c.facturado ? usd(c.facturado) : '—'}</td>
                       <td className={`num${c.marcado ? ' marcado' : ''}`} title={c.marcado ? `Marcado pagado a mano: ${usd(c.marcado)} sin pago cargado en la cuenta` : ''}>{c.pagado ? usd(c.pagado) : '—'}</td>
                       <td className="num fuerte">{c.pendiente ? usd(c.pendiente) : '—'}</td>
                       <td><CambioRapido ctx={ctx} item={item} campo="estado_pago" valor={c.estado} auto={c.automatico} opciones={ESTADOS_PAGO} chip /></td>

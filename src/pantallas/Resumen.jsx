@@ -1,11 +1,14 @@
 import { filasItems, totales, cuentasPorPais, ETAPAS } from '../lib/calculos.js';
 import { usd } from '../lib/formato.js';
+import { Movimientos } from '../componentes/Movimiento.jsx';
 
 export default function Resumen({ ctx }) {
   const { datos } = ctx;
   const filas = filasItems(datos);
   const t = totales(filas);
   const { uy, ar } = cuentasPorPais(datos, filas);
+  const giros = datos.movimientos.filter((m) => m.tipo === 'giro' || m.tipo === 'ajuste').sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const quien = Object.entries(ar.porQuien).map(([k, v]) => `${k} ${usd(v)}`).join(' · ');
   const necesidad = Math.max(uy.pendiente - uy.saldo, 0);
   const desvios = filas.filter(({ c }) => c.desvio);
   const sinCotizar = filas.filter(({ item, c }) => item.incluir && c.cotizado == null && c.facturado === 0);
@@ -40,13 +43,17 @@ export default function Resumen({ ctx }) {
           <Kpi titulo="Pagado parcial" valor={uy.parcial} nota="Pagos a cuenta de ítems no terminados" />
           <Kpi titulo="Saldo Magrausa" valor={uy.saldo} nota={`Girado − pagado − pagado parcial${uy.ajustes ? ` ${uy.ajustes > 0 ? '+' : '−'} ajustes ${usd(Math.abs(uy.ajustes))}` : ''}`} fuerte />
         </div>
+        <details className="giros">
+          <summary>Giros a Magrausa ({giros.length})</summary>
+          <Movimientos ctx={ctx} movs={giros} tipos={['giro', 'ajuste']} textoNuevo="+ Giro a Magrausa" vacio="Sin giros." />
+        </details>
       </section>
 
       <section>
-        <h3>Argentina · pagos directos de TM</h3>
+        <h3>Argentina · pagos directos {quien && <span className="ayuda">· {quien}</span>}</h3>
         <div className="kpis">
           <Kpi titulo="Presupuestado Argentina" valor={ar.presupuestado} nota={`Pendiente ${usd(ar.pendiente)}`} />
-          <Kpi titulo="Pagado" valor={ar.pagado} nota="Ítems pagados por TM" />
+          <Kpi titulo="Pagado" valor={ar.pagado} nota="Ítems terminados de pagar" />
           <Kpi titulo="Pagado parcial" valor={ar.parcial} nota="Pagos a cuenta de ítems no terminados" />
           <Kpi titulo="Pendiente Argentina" valor={ar.pendiente} nota="Lo cotizado o facturado que falta pagar" />
         </div>
@@ -66,7 +73,7 @@ export default function Resumen({ ctx }) {
           <h3>Para revisar</h3>
           <ul className="alertas">
             {desvios.map(({ item, c }) => (
-              <li key={item.id}><a href={`#/item/${item.id}`}>{item.rubro}</a>: facturado {usd(c.facturado)} contra cotizado {usd(c.cotizado)} ({c.desvio > 0 ? '+' : ''}{usd(c.desvio)}).</li>
+              <li key={item.id}><a href={`#/item/${item.id}`}>{item.rubro}</a>: facturas {usd(c.costo)} contra cotizado {usd(c.cotizado)} ({c.desvio > 0 ? '+' : ''}{usd(c.desvio)}).</li>
             ))}
             {sinCotizar.length > 0 && <li>{sinCotizar.length} ítems incluidos sin monto: {sinCotizar.map(({ item }, i) => (
               <span key={item.id}>{i ? ', ' : ''}<a href={`#/item/${item.id}`}>{item.rubro}</a></span>))}.</li>}

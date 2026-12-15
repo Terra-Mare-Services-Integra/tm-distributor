@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { cifrasItem, totalLineas, idsFacturaCompartida, ETAPAS, TIPOS_MOV, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
+import { cifrasItem, totalLineas, idsFacturaCompartida, aTerraMare, ETAPAS, ESTADOS_PAGO, PAISES_PAGO } from '../lib/calculos.js';
 import { usd, usd2, fecha, aNumero } from '../lib/formato.js';
 import { ListaArchivos, SubirArchivo } from '../componentes/Archivos.jsx';
 import { SelectorHito } from '../componentes/Hitos.jsx';
+import { Movimientos } from '../componentes/Movimiento.jsx';
 
 export default function Item({ ctx, id }) {
   const { datos, editor, recargar } = ctx;
@@ -31,7 +32,9 @@ export default function Item({ ctx, id }) {
 
       <div className="kpis">
         <div className="kpi"><div className="etiqueta">Cotizado</div><div className="kpi-valor mono">{usd(c.cotizado)}</div>{item.formula && <div className="ayuda">{item.formula}</div>}</div>
-        <div className="kpi"><div className="etiqueta">Facturado</div><div className="kpi-valor mono">{usd(c.facturado)}</div>{c.desvio ? <div className={`ayuda${c.desvio > 0 ? ' rojo' : ''}`}>Desvío {c.desvio > 0 ? '+' : ''}{usd(c.desvio)}</div> : null}</div>
+        <div className="kpi"><div className="etiqueta">Facturado a TM</div><div className="kpi-valor mono">{usd(c.facturado)}</div>
+          {c.costo > c.facturado && <div className="ayuda">Facturas del taller: {usd(c.costo)}</div>}
+          {c.desvio ? <div className={`ayuda${c.desvio > 0 ? ' rojo' : ''}`}>Desvío {c.desvio > 0 ? '+' : ''}{usd(c.desvio)}</div> : null}</div>
         <div className="kpi"><div className="etiqueta">Pagado</div><div className="kpi-valor mono">{usd(c.pagado)}</div></div>
         <div className="kpi"><div className="etiqueta">Pendiente</div><div className="kpi-valor mono">{usd(c.pendiente)}</div>{!item.incluir && <div className="ayuda">No incluido en el total</div>}</div>
       </div>
@@ -52,7 +55,7 @@ export default function Item({ ctx, id }) {
           <table className="tabla">
             <thead><tr><th>Fecha</th><th>Proveedor</th><th>Número</th><th>Concepto</th><th className="num">Total</th></tr></thead>
             <tbody>{facturas.map((f) => (
-              <tr key={f.id}><td>{fecha(f.fecha)}</td><td>{f.proveedor}</td><td className="mono">{f.numero}</td><td>{f.concepto}</td><td className="num">{f.moneda} {usd2(f.total)}</td></tr>
+              <tr key={f.id}><td>{fecha(f.fecha)}</td><td>{f.proveedor}<div className="ayuda">{aTerraMare(f) ? 'A Terra Mare' : `A nombre de ${f.emitida_a || '—'}`}</div></td><td className="mono">{f.numero}</td><td>{f.concepto}</td><td className="num">{f.moneda} {usd2(f.total)}</td></tr>
             ))}</tbody>
           </table>
         ) : <p className="aviso">Sin facturas. Se cargan en <a href="#/facturas">Facturas</a>.</p>}
@@ -60,14 +63,8 @@ export default function Item({ ctx, id }) {
 
       <section>
         <h3>Pagos</h3>
-        {pagos.length ? (
-          <table className="tabla">
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th className="num">Monto</th></tr></thead>
-            <tbody>{pagos.map((m) => (
-              <tr key={m.id}><td>{fecha(m.fecha)}</td><td>{TIPOS_MOV[m.tipo]}</td><td>{m.descripcion}</td><td className="num">{usd2(m.monto)}</td></tr>
-            ))}</tbody>
-          </table>
-        ) : <p className="aviso">Sin pagos. Se cargan en <a href="#/cuenta">Cuenta Magrausa</a>.</p>}
+        <Movimientos ctx={ctx} movs={[...pagos].sort((x, y) => x.fecha.localeCompare(y.fecha))} tipos={['pago', 'pago_directo']} itemId={id}
+          textoNuevo="+ Pago" vacio="Sin pagos cargados." />
       </section>
 
       <section>

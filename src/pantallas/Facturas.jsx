@@ -29,7 +29,7 @@ export default function Facturas({ ctx }) {
         <div><h1>Facturas.</h1><div className="filete" /></div>
         <label>Buscar<input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Proveedor, número, concepto" /></label>
       </div>
-      <p className="aviso">Facturas de talleres y proveedores. Las de Uruguay salen a nombre de Magrausa, que las paga con el saldo que gira Terra Mare.</p>
+      <p className="aviso">Facturas de talleres y proveedores. Las de Uruguay salen a nombre de Magrausa, que las paga con el saldo que gira Terra Mare. En Presupuestos, “Facturado” cuenta solo las facturas a nombre de Terra Mare.</p>
 
       <div className="tabla-scroll">
         <table className="tabla">
